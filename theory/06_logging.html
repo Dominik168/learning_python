@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>06 Logging — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html" class="active">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>06 — Logging (nikdy <code>print()</code>)</h1>
+<p class="subtitle">Cvičení: <code>src/06_logging/cviceni.py</code> · testy: <code>pytest tests/exercises/test_06_logging.py -v</code></p>
+
+<h2>1. Proč ne <code>print()</code></h2>
+<table>
+  <tr><th></th><th><code>print()</code></th><th><code>logging</code></th></tr>
+  <tr><td>Úrovně (DEBUG/INFO/WARNING/ERROR)</td><td>ne</td><td>ano — v produkci zapneš INFO, při ladění DEBUG</td></tr>
+  <tr><td>Čas, modul, úroveň u každé zprávy</td><td>ručně</td><td>formátem, automaticky</td></tr>
+  <tr><td>Kam se zapisuje</td><td>stdout</td><td>handler: konzole, soubor, Log Analytics, Datadog…</td></tr>
+  <tr><td>Vypnout jednu knihovnu</td><td>nejde</td><td><code>logging.getLogger("py4j").setLevel(logging.WARNING)</code></td></tr>
+  <tr><td>Traceback výjimky</td><td>ručně</td><td><code>logger.exception(...)</code></td></tr>
+  <tr><td>Test, že se něco zalogovalo</td><td>parsovat stdout</td><td><code>caplog</code> / <code>MagicMock</code> logger</td></tr>
+</table>
+
+<h2>2. Základ</h2>
+<pre><code>import logging, sys
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s | %(name)s | %(message)s", stream=sys.stdout)
+
+log = logging.getLogger("pipeline.loaders.csv")
+log.debug("tohle se nevypise")                              # pod úrovní INFO
+log.info("Loaded %d rows from %s", 120, "prague.csv")
+log.warning("Skipping %d rows with empty amount", 3)
+try:
+    1 / 0
+except ZeroDivisionError:
+    log.exception("Division failed")                         # ERROR + traceback</code></pre>
+<pre class="output">INFO | pipeline.loaders.csv | Loaded 120 rows from prague.csv
+WARNING | pipeline.loaders.csv | Skipping 3 rows with empty amount
+ERROR | pipeline.loaders.csv | Division failed
+Traceback (most recent call last):
+  File "example.py", line 12, in &lt;module&gt;
+    1 / 0
+    ~~^~~
+ZeroDivisionError: division by zero</pre>
+
+<h2>3. Architektura: logger → handler → formatter</h2>
+<pre><code>logger "pipeline.loaders.csv"  ──propagate──▶  logger "pipeline"  ──▶  root logger
+   │ level                                                              │ handlers
+   └─ handlers ─▶ StreamHandler(stream) ─▶ Formatter("%(asctime)s | %(levelname)s | ...")</code></pre>
+<table>
+  <tr><th>Objekt</th><th>Zodpovědnost</th></tr>
+  <tr><td><code>Logger</code></td><td>Vstupní bod (<code>logger.info</code>). Má jméno (hierarchie přes tečky) a úroveň.</td></tr>
+  <tr><td><code>Handler</code></td><td><em>Kam</em> zprávu poslat (stream, soubor). Má vlastní úroveň.</td></tr>
+  <tr><td><code>Formatter</code></td><td><em>Jak</em> zpráva vypadá.</td></tr>
+  <tr><td><code>propagate</code></td><td>Zpráva jde i do handlerů rodičovských loggerů (až k root). Default <code>True</code>.</td></tr>
+</table>
+
+<h2>4. Knihovna vs aplikace</h2>
+<div class="grid-2">
+<div>
+<span class="label">Knihovní kód (loader, transformace)</span>
+<pre class="good"><code>import logging
+
+logger = logging.getLogger(__name__)   # jméno modulu
+
+class CsvLoader:
+    def __init__(self, logger=None):
+        self._logger = logger or logging.getLogger(__name__)</code></pre>
+<p>Jen si logger <strong>vezme</strong>. Žádné <code>basicConfig</code>, <code>addHandler</code>, <code>setLevel</code>.</p>
+</div>
+<div>
+<span class="label">Aplikace (entrypoint jobu)</span>
+<pre class="good"><code>def main() -> None:
+    logging.basicConfig(level=logging.INFO, format=FMT)
+    run_pipeline(...)</code></pre>
+<p>Konfiguruje <strong>jednou</strong>, na jednom místě.</p>
+</div>
+</div>
+<div class="box trap">
+  <strong class="title">Notebooková zrada: zdvojené logy</strong>
+  Každé spuštění buňky s <code>logger.addHandler(...)</code> přidá <em>další</em> handler → každá zpráva se vypíše 2×, 3×…
+  <code>configure_logger</code> v cvičení musí být idempotentní (opakované volání nic nezdvojí).
+</div>
+
+<h2>5. Lazy formátování: <code>%s</code>, ne f-string</h2>
+<pre class="bad"><code>logger.debug(f"Row {row} parsed")          # f-string se složí VŽDY, i když se DEBUG nevypisuje</code></pre>
+<pre class="good"><code>logger.debug("Row %s parsed", row)         # text se složí jen když se zpráva opravdu vypíše</code></pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  (1) Výkon: <code>str(row)</code> velkého objektu v cyklu přes milion řádků. (2) Agregace logů: nástroje seskupují zprávy
+  podle šablony <code>"Row %s parsed"</code> — s f-stringem je každá zpráva unikátní. (3) Testy mohou ověřit přesná volání:
+  <code>logger.warning.assert_called_once_with("Skipping record %s: missing amount", "T2")</code>.
+</div>
+
+<h2>6. Úrovně — kdy kterou</h2>
+<table>
+  <tr><th>Úroveň</th><th>Kdy</th><th>Příklad</th></tr>
+  <tr><td><code>DEBUG</code></td><td>detail pro ladění, v produkci vypnuto</td><td>„Record T1 OK“</td></tr>
+  <tr><td><code>INFO</code></td><td>milníky běhu</td><td>„Loaded 120 rows from prague.csv“</td></tr>
+  <tr><td><code>WARNING</code></td><td>něco nestandardního, ale job pokračuje</td><td>„Dropped 3 rows with empty amount“</td></tr>
+  <tr><td><code>ERROR</code></td><td>chyba, část práce selhala</td><td>„Invalid amount 'abc' in T3“</td></tr>
+  <tr><td><code>logger.exception</code></td><td>ERROR + traceback, jen uvnitř <code>except</code></td><td>„Failed load_sales“</td></tr>
+</table>
+
+<h2>7. Testování logů</h2>
+<h3>a) <code>caplog</code> — skutečné záznamy</h3>
+<pre><code>def test_warns(caplog: pytest.LogCaptureFixture) -> None:
+    logger = logging.getLogger("test.processor")
+    with caplog.at_level(logging.WARNING, logger="test.processor"):
+        RecordProcessor(logger).process([{"transaction_id": "T2", "amount": ""}])
+    assert caplog.records[0].getMessage() == "Skipping record T2: missing amount"</code></pre>
+<h3>b) <code>MagicMock</code> jako injektovaný logger — přesná volání</h3>
+<pre><code>logger = MagicMock()
+RecordProcessor(logger).process(records)
+logger.error.assert_called_once_with("Skipping record %s: invalid amount %r", "T3", "abc")</code></pre>
+<h3>c) <code>io.StringIO</code> jako stream — finální text</h3>
+<pre><code>stream = io.StringIO()
+configure_logger(logger, stream, fmt="%(levelname)s|%(message)s")
+logger.info("Loaded %d rows", 3)
+assert stream.getvalue() == "INFO|Loaded 3 rows\n"</code></pre>
+
+<h2>8. <code>LoggerAdapter</code> — kontext ke každé zprávě</h2>
+<pre><code>class RunContextAdapter(logging.LoggerAdapter):
+    def process(self, msg, kwargs):
+        return f"[run_id={self.extra['run_id']}] {msg}", kwargs
+
+log = RunContextAdapter(logging.getLogger("job"), {"run_id": "42"})
+log.info("Loaded %d rows", 10)      # → "[run_id=42] Loaded 10 rows"</code></pre>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>get_logger</code>, <code>create_stream_handler</code>, <code>configure_logger</code> (idempotentní!).</li>
+  <li><code>RecordProcessor</code> — injektovaný logger, přesné zprávy z docstringu, lazy formátování.</li>
+  <li><code>log_execution</code> — dekorátor s parametrem, <code>logger.exception</code> + <code>raise</code>.</li>
+  <li><code>RunContextAdapter</code>, <code>get_run_logger</code>.</li>
+</ul>
+
+<footer class="next"><a href="05_timezones.html">← 05 Časové zóny</a><a href="testing.html">Testování →</a></footer>
+</main>
+</body>
+</html>

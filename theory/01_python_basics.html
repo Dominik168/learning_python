@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01 Python basics — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html" class="active">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>01 — Python basics</h1>
+<p class="subtitle">Cvičení: <code>src/01_python_basics/cviceni.py</code> · testy: <code>pytest tests/exercises/test_01_python_basics.py -v</code></p>
+
+<h2>1. <code>*args</code> a <code>**kwargs</code></h2>
+<p>Znáš je z PySparku, jen jsi je možná jen <em>volal</em>: <code>df.select(*cols)</code>, <code>spark.read.options(**opts)</code>.</p>
+<pre><code>def select(*cols, prefix=""):
+    print(type(cols), cols, prefix)
+
+def options(**opts):
+    print(type(opts), opts)
+
+select("a", "b", prefix="x_")
+options(header="true", sep=";")
+
+cols = ["a", "b"]
+opts = {"header": "true"}
+select(*cols)        # * při VOLÁNÍ rozbalí list na jednotlivé argumenty
+options(**opts)      # ** při VOLÁNÍ rozbalí dict na pojmenované argumenty</code></pre>
+<pre class="output">&lt;class 'tuple'&gt; ('a', 'b') x_
+&lt;class 'dict'&gt; {'header': 'true', 'sep': ';'}
+&lt;class 'tuple'&gt; ('a', 'b') 
+&lt;class 'dict'&gt; {'header': 'true'}</pre>
+<table>
+  <tr><th>Kde</th><th><code>*</code></th><th><code>**</code></th></tr>
+  <tr><td>V definici <code>def f(...)</code></td><td>posbírá pozicní argumenty do <code>tuple</code></td><td>posbírá pojmenované argumenty do <code>dict</code></td></tr>
+  <tr><td>Při volání <code>f(...)</code></td><td>rozbalí iterable na pozicní argumenty</td><td>rozbalí dict na pojmenované argumenty</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Keyword-only argumenty</strong>
+  Všechno za <code>*args</code> (nebo za samotnou <code>*</code>) jde předat <strong>jen jménem</strong>:
+  <code>select("a", "x_")</code> udělá z <code>"x_"</code> další sloupec, prefix musíš psát <code>prefix="x_"</code>.
+  To je ochrana proti záměně pořadí.
+</div>
+
+<h2>2. Dekorátory</h2>
+<p>Funkce je v Pythonu obyčejný objekt: jde ji předat jako argument a vrátit z jiné funkce. Dekorátor je funkce,
+která vezme funkci a vrátí <em>jinou</em> (obalenou) funkci. <code>@shout</code> nad <code>def add</code> je jen zkratka za
+<code>add = shout(add)</code>.</p>
+<pre><code>import functools
+
+def shout(func):
+    @functools.wraps(func)                 # zachová add.__name__, add.__doc__
+    def wrapper(*args, **kwargs):          # přijme cokoliv...
+        print(f"-&gt; volam {func.__name__}{args}")
+        result = func(*args, **kwargs)     # ...a přepošle to původní funkci
+        print(f"&lt;- {func.__name__} vratila {result!r}")
+        return result
+    return wrapper
+
+@shout
+def add(a, b):
+    return a + b
+
+add(2, 3)
+print(add.__name__)</code></pre>
+<pre class="output">-&gt; volam add(2, 3)
+&lt;- add vratila 5
+add</pre>
+
+<h3>Dekorátor s parametry = tři vrstvy</h3>
+<pre><code>def retry(times):              # 1) továrna: přijme parametry, vrátí dekorátor
+    def decorator(func):       # 2) dekorátor: přijme funkci, vrátí wrapper
+        @functools.wraps(func)
+        def wrapper(*args, **kwargs):   # 3) wrapper: běží při každém volání
+            ...
+        return wrapper
+    return decorator
+
+@retry(times=3)                # = flaky = retry(times=3)(flaky)
+def flaky(): ...</code></pre>
+<div class="box why">
+  <strong class="title">Proč dekorátory v data engineeringu?</strong>
+  Průřezové věci (retry při výpadku sítě, měření času, logování startu/konce jobu, cache) nechceš kopírovat do každé
+  funkce. Dekorátor je napíše jednou. V lekci 06 napíšeš <code>@log_execution(logger)</code>.
+</div>
+
+<h2>3. Context managery (<code>with</code>)</h2>
+<p><code>with</code> garantuje „úklid“ i když v bloku vyletí výjimka — zavření souboru, obnovení konfigurace, uvolnění zámku.</p>
+<pre><code>class Demo:
+    def __enter__(self):
+        print("enter")
+        return self                  # tohle se přiřadí do proměnné za `as`
+
+    def __exit__(self, exc_type, exc, tb):
+        print("exit", exc_type)      # exc_type je None, když výjimka nenastala
+        return False                 # False = výjimku nepolykej
+
+with Demo() as d:
+    print("uvnitr bloku")</code></pre>
+<pre class="output">enter
+uvnitr bloku
+exit None</pre>
+
+<h3>Kratší zápis: <code>@contextmanager</code></h3>
+<pre><code>from contextlib import contextmanager
+
+@contextmanager
+def temporary_conf(conf: dict, key: str, value: str):
+    previous = conf.get(key)
+    conf[key] = value          # = __enter__
+    try:
+        yield                  # tady běží tělo with-bloku
+    finally:
+        conf[key] = previous   # = __exit__ (proběhne vždy)</code></pre>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  V notebooku jsi asi dělal <code>spark.conf.set("spark.sql.shuffle.partitions", 10)</code> a zapomněl to vrátit.
+  Context manager tohle vrací automaticky.
+</div>
+
+<h2>4. Generátory (<code>yield</code>) — lenivost jako ve Sparku</h2>
+<pre><code>def gen():
+    print("start")
+    yield 1
+    print("po prvnim")
+    yield 2
+
+g = gen()
+print("generator vytvoren")    # tělo funkce ještě NEběželo!
+print(next(g))
+print(next(g))</code></pre>
+<pre class="output">generator vytvoren
+start
+1
+po prvnim
+2</pre>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Zavolání generátorové funkce je jako transformace (<code>df.filter(...)</code>) — nic se nespočítá. Teprve
+  <code>next()</code>, <code>for</code> nebo <code>list()</code> je „akce“ (<code>collect()</code>). Důsledek: chyba v těle
+  (třeba validace parametru) vyletí až při první akci — v testu <code>test_chunked_is_lazy</code> to uvidíš.
+</div>
+
+<h2>5. Magic / dunder metody</h2>
+<p>„Dunder“ = <strong>d</strong>ouble <strong>under</strong>score. Python je volá za tebe, když použiješ operátor nebo vestavěnou funkci.</p>
+<table>
+  <tr><th>Zápis</th><th>Python zavolá</th><th>Poznámka</th></tr>
+  <tr><td><code>repr(x)</code>, výpis v REPL</td><td><code>x.__repr__()</code></td><td>pro vývojáře, ideálně validní Python</td></tr>
+  <tr><td><code>str(x)</code>, <code>print(x)</code>, f-string</td><td><code>x.__str__()</code></td><td>pro lidi; bez něj se použije <code>__repr__</code></td></tr>
+  <tr><td><code>x == y</code></td><td><code>x.__eq__(y)</code></td><td>bez něj se porovnává identita (<code>is</code>)</td></tr>
+  <tr><td><code>hash(x)</code>, <code>{x}</code>, klíč dict</td><td><code>x.__hash__()</code></td><td>kdo definuje <code>__eq__</code>, musí i <code>__hash__</code></td></tr>
+  <tr><td><code>x + y</code></td><td><code>x.__add__(y)</code>, pak <code>y.__radd__(x)</code></td><td><code>sum()</code> začíná od <code>0 + x</code></td></tr>
+  <tr><td><code>x &lt; y</code>, <code>sorted()</code>, <code>max()</code></td><td><code>x.__lt__(y)</code></td><td></td></tr>
+  <tr><td><code>len(x)</code></td><td><code>x.__len__()</code></td><td></td></tr>
+  <tr><td><code>for i in x</code></td><td><code>x.__iter__()</code></td><td></td></tr>
+  <tr><td><code>x[0]</code></td><td><code>x.__getitem__(0)</code></td><td></td></tr>
+  <tr><td><code>"T1" in x</code></td><td><code>x.__contains__("T1")</code></td><td></td></tr>
+  <tr><td><code>if x:</code></td><td><code>x.__bool__()</code></td><td></td></tr>
+  <tr><td><code>with x:</code></td><td><code>__enter__</code> / <code>__exit__</code></td><td>viz výše</td></tr>
+</table>
+<pre><code>class P:
+    def __init__(self, x):
+        self.x = x
+
+class Q:
+    def __init__(self, x):
+        self.x = x
+    def __repr__(self):
+        return f"Q({self.x})"
+    def __eq__(self, other):
+        return isinstance(other, Q) and self.x == other.x
+
+print(P(1) == P(1), P(1))
+print(Q(1) == Q(1), Q(1))</code></pre>
+<pre class="output">False &lt;__main__.P object at 0x...&gt;
+True Q(1)</pre>
+<div class="box trap">
+  <strong class="title"><code>NotImplemented</code> vs <code>False</code></strong>
+  Když <code>__eq__</code>/<code>__add__</code> dostane typ, se kterým neumí pracovat, má vrátit <code>NotImplemented</code>
+  (speciální konstanta, ne výjimka). Python pak zkusí opačnou stranu a když ani ta neumí, u <code>==</code> vrátí <code>False</code>
+  a u <code>+</code> vyhodí <code>TypeError</code>. Test <code>test_money_add_non_money_raises_type_error</code> to ověřuje.
+</div>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>build_column_list</code>, <code>describe_options</code> — <code>*args</code>, <code>**kwargs</code>, keyword-only.</li>
+  <li><code>call_counter</code>, <code>retry</code> — dekorátory, <code>functools.wraps</code>, atribut na funkci.</li>
+  <li><code>Timer</code> (třída) a <code>temporary_env</code> (<code>@contextmanager</code>) — <code>try/finally</code>.</li>
+  <li><code>chunked</code> — generátor.</li>
+  <li><code>Money</code>, <code>RowBatch</code> — dunder metody (v lekci 02 uvidíš, kolik z nich za tebe napíše <code>@dataclass</code>).</li>
+</ul>
+
+<footer class="next"><a href="00_datatypes.html">← 00 Datové typy</a><a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy →</a></footer>
+</main>
+</body>
+</html>

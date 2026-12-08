@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>03 PySpark transformace — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html" class="active">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>03 — PySpark transformace jako testovatelné třídy</h1>
+<p class="subtitle">Cvičení: <code>src/03_pyspark_transformations/cviceni.py</code> · testy: <code>pytest tests/exercises/test_03_pyspark_transformations.py -v</code></p>
+
+<h2>1. Notebook vs. produkce</h2>
+<div class="grid-2">
+<div>
+<span class="label">Notebook</span>
+<pre class="bad"><code>spark = SparkSession.builder.getOrCreate()
+df = spark.read.option("header", "true") \
+    .csv("/mnt/raw/sales/")
+df = df.withColumn(
+    "amount", F.col("amount").cast("decimal(12,2)"))
+df = df.dropna(subset=["amount"])
+display(df)</code></pre>
+</div>
+<div>
+<span class="label">Produkční styl</span>
+<pre class="good"><code>class SalesReader:
+    def __init__(self, spark: SparkSession) -> None:
+        self._spark = spark            # injektováno
+
+    def read_csv(self, path: str) -> DataFrame:
+        return self._spark.read.options(header="true").csv(path)
+
+class CastAmount:
+    def transform(self, df: DataFrame) -> DataFrame:
+        return df.withColumn("amount", ...)</code></pre>
+</div>
+</div>
+<table>
+  <tr><th>Problém notebookového kódu</th><th>Řešení v produkčním stylu</th></tr>
+  <tr><td>SparkSession se vytváří uvnitř → test nemůže podstrčit jinou</td><td>Dependency injection: session přijde zvenku přes konstruktor</td></tr>
+  <tr><td>Natvrdo cesta <code>/mnt/raw/...</code></td><td>Cesta je parametr / konfigurace</td></tr>
+  <tr><td>Jedna dlouhá buňka → nejde otestovat kus zvlášť</td><td>Malé třídy s jednou zodpovědností a metodou <code>transform(df)</code></td></tr>
+  <tr><td><code>display(df)</code> = ověření okem</td><td>Metoda vrací DataFrame → test ho zkontroluje</td></tr>
+  <tr><td><code>datetime.now()</code> uvnitř → nedeterministický výsledek</td><td>Injektované hodiny <code>clock: Callable[[], datetime]</code></td></tr>
+</table>
+
+<h2>2. Dependency injection (DI) — „nevyráběj si závislosti sám, nech si je dát“</h2>
+<p>DI není framework ani knihovna. Je to jen pravidlo: objekt, který něco potřebuje (SparkSession, logger, hodiny,
+konfiguraci), to dostane <strong>parametrem</strong>, místo aby si to vytvořil.</p>
+<pre><code>from unittest.mock import MagicMock
+
+spark = MagicMock()                         # falešná session — žádná JVM, test běží v milisekundách
+reader = SalesReader(spark)
+df = reader.read_csv("/data/sales/")
+
+spark.read.options.assert_called_once_with(header="true")
+spark.read.options.return_value.csv.assert_called_once_with("/data/sales/")
+print(spark.mock_calls)</code></pre>
+<pre class="output">[call.read.options(header='true'), call.read.options().csv('/data/sales/')]</pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  Stejná třída běží v produkci se session z Databricks, v unit testu s <code>MagicMock</code> a v integračním testu s
+  lokální <code>SparkSession.builder.master("local[1]")</code>. Kód loaderu se kvůli tomu nemusí měnit — mění se jen to,
+  co mu předáš. Tomu se říká <em>testovatelnost</em>.
+</div>
+
+<h2>3. Transformace jako malé třídy</h2>
+<p>Konvence: každá transformace má metodu <code>transform(df) -&gt; DataFrame</code>. Konfigurace (název sloupce, typ,
+seznam povinných sloupců) jde do <code>__init__</code>.</p>
+<pre><code>class DropIncompleteRows:
+    def __init__(self, required_columns: list[str]) -> None:
+        if not required_columns:
+            raise ValueError("required_columns must not be empty")
+        self._required_columns = list(required_columns)     # kopie!
+
+    def transform(self, df: DataFrame) -> DataFrame:
+        return df.dropna(how="any", subset=self._required_columns)
+
+step = DropIncompleteRows(["id", "store"])
+clean = step.transform(raw_df)
+clean = raw_df.transform(step.transform)     # totéž přes DataFrame.transform</code></pre>
+
+<h3>Pipeline: výstup kroku N je vstup kroku N+1</h3>
+<pre><code>pipeline = TransformationPipeline([
+    CleanColumnNames(),
+    CastAmount(),
+    DropIncompleteRows(["transaction_id", "store_id", "amount"]),
+    AddIngestionMetadata("landing", clock=lambda: datetime(2026, 12, 7, 8, 0, tzinfo=UTC)),
+])
+result = pipeline.run(raw_df)</code></pre>
+
+<h2>4. <code>Protocol</code> — „rozhraní“ bez dědičnosti</h2>
+<pre><code>from typing import Protocol
+
+class Transformation(Protocol):
+    def transform(self, df: DataFrame) -> DataFrame: ...
+
+def run(steps: list[Transformation], df: DataFrame) -> DataFrame: ...</code></pre>
+<p>Každá třída s metodou <code>transform(df)</code> type checkerem „projde“ jako <code>Transformation</code>, i když z ní nedědí
+(duck typing: „když to kváká jako kachna…“). V lekci 04 uvidíš opak — <code>ABC</code>, kde se dědit <em>musí</em>.</p>
+
+<h2>5. <code>TYPE_CHECKING</code> — importy jen pro type hinty</h2>
+<pre><code>from __future__ import annotations          # anotace se nevyhodnocují (jsou to stringy)
+from typing import TYPE_CHECKING
+
+from pyspark.sql import functions as F      # potřebujeme za běhu
+
+if TYPE_CHECKING:                           # False za běhu, True pro mypy/IDE
+    from pyspark.sql import DataFrame, SparkSession
+
+def transform(df: DataFrame) -> DataFrame:  # anotace fungují, import za běhu neproběhl
+    return df.withColumn("x", F.lit(1))</code></pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  (1) Rychlejší import modulu, (2) žádné cyklické importy mezi moduly, které se navzájem jen „zmiňují“ v typech,
+  (3) jasný signál: „tenhle import je jen kvůli typům“. V produkčních repech to uvidíš často.
+</div>
+
+<h2>6. Spark 4 + ANSI mód: <code>try_cast</code></h2>
+<p>Ve Spark 4 (a v novějších Databricks Runtime) je <code>spark.sql.ansi.enabled = true</code>. Obyčejný
+<code>cast("abc" as decimal)</code> pak job <strong>shodí</strong>, místo aby vrátil NULL. Na špinavá data:</p>
+<pre><code>df.select(F.col("a").try_cast("int")).collect()   # a = "1", "x"</code></pre>
+<pre class="output">[Row(a=1), Row(a=None)]</pre>
+<p>Pozor: CSV reader prázdné pole načte rovnou jako <code>NULL</code> (výchozí <code>nullValue=""</code>).</p>
+
+<h2>7. Testování DataFrame transformací</h2>
+<table>
+  <tr><th>Co testuješ</th><th>Čím</th><th>Rychlost</th></tr>
+  <tr><td>Čistou Python logiku (<code>normalize_name</code>)</td><td>obyčejný pytest, bez Sparku</td><td>ms</td></tr>
+  <tr><td><em>Jak</em> kód volá Spark (jaké options, jaká cesta)</td><td><code>MagicMock</code> místo session</td><td>ms</td></tr>
+  <tr><td><em>Co</em> transformace udělá s daty</td><td>lokální <code>spark</code> fixture + <code>createDataFrame</code> + <code>collect()</code></td><td>sekundy</td></tr>
+  <tr><td>Celý tok se soubory</td><td>integrační test (<code>tests/integration</code>)</td><td>desítky sekund</td></tr>
+</table>
+<pre><code>@pytest.mark.spark
+def test_drop_incomplete_rows(m, spark: SparkSession) -> None:
+    df = spark.createDataFrame(
+        [("T1", "A"), ("T2", None)],
+        "id string, store string",              # schéma jako DDL string
+    )
+    result = m.DropIncompleteRows(["store"]).transform(df)
+    assert [row.id for row in result.collect()] == ["T1"]</code></pre>
+<div class="box trap">
+  <strong class="title">Lokální Spark na Windows</strong>
+  Bez <code>winutils.exe</code>/<code>hadoop.dll</code> umí Spark číst jednotlivé soubory, ale nevylistuje adresář
+  (<code>UnsatisfiedLinkError: NativeIO$Windows.access0</code>). Proto testy předávají seznam souborů.
+  Na Databricks tenhle problém není.
+</div>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>SalesReader</code> — uložit injektovanou session, sloučit options, <code>read.options(**o).csv(path)</code>.</li>
+  <li><code>CleanColumnNames</code> — <code>@staticmethod</code> s regexem + <code>df.toDF(*names)</code>.</li>
+  <li><code>CastAmount</code>, <code>DropIncompleteRows</code>, <code>AddIngestionMetadata</code> — konfigurace v <code>__init__</code>, logika v <code>transform</code>.</li>
+  <li><code>TransformationPipeline</code> — <code>for</code> cyklus; test ověřuje pořadí přes <code>MagicMock</code>.</li>
+  <li><code>revenue_by_store</code> — <code>groupBy().agg().orderBy()</code>.</li>
+</ul>
+
+<footer class="next"><a href="02_classes_dataclasses.html">← 02 Třídy &amp; dataclassy</a><a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC →</a></footer>
+</main>
+</body>
+</html>

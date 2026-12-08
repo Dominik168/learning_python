@@ -1,0 +1,37 @@
+[project]
+name = "learning-vigre"
+version = "0.1.0"
+description = "Strukturovany learning repo: plain-Python software engineering styl pro data engineery."
+requires-python = ">=3.12"
+dependencies = [
+    "pyspark>=4.0",
+    "tzdata",  # zoneinfo na Windows nema systemovou databazi casovych zon
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "pandas>=2.2,<3",  # make_df fixture (pandas -> Arrow); pandas 3 hlasi FutureWarning v PySparku
+    "pyarrow>=15",
+    "black>=24",
+    "isort>=5",
+]
+
+[tool.pytest.ini_options]
+# `pytest` bez argumentu spousti jen referencni testy (musi byt vzdy zelene).
+# Cviceni spoustej explicitne: `pytest tests/exercises` nebo `python check_cviceni.py`.
+testpaths = ["tests/unit", "tests/integration"]
+pythonpath = ["."]
+addopts = "-ra"
+markers = [
+    "spark: test potrebuje lokalni SparkSession (pomalejsi start)",
+    "integration: end-to-end test se skutecnou SparkSession a soubory na disku",
+]
+
+[tool.black]
+line-length = 120
+target-version = ["py312"]
+
+[tool.isort]
+profile = "black"
+line_length = 120

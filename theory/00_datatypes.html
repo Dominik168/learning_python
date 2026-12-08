@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>00 Datové typy — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html" class="active">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>00 — Datové typy</h1>
+<p class="subtitle">Cvičení: <code>src/00_datatypes/cviceni.py</code> · testy: <code>pytest tests/exercises/test_00_datatypes.py -v</code></p>
+
+<h2>1. Základní typy a jejich Spark protějšky</h2>
+<p>Ve Sparku máš typ <em>sloupce</em> (<code>StructField("amount", DecimalType(12,2))</code>). V Pythonu má typ každá
+<em>hodnota</em> a proměnná ho jen „drží“ — proměnná sama typ nemá.</p>
+<table>
+  <tr><th>Python</th><th>Příklad</th><th>Spark typ</th><th>Poznámka</th></tr>
+  <tr><td><code>int</code></td><td><code>42</code></td><td><code>bigint</code> (LongType)</td><td>Python int nemá horní limit.</td></tr>
+  <tr><td><code>float</code></td><td><code>3.14</code></td><td><code>double</code></td><td>Binární plovoucí čárka → nepřesné pro peníze.</td></tr>
+  <tr><td><code>bool</code></td><td><code>True</code></td><td><code>boolean</code></td><td>Podtřída <code>int</code>! (viz zrada níže)</td></tr>
+  <tr><td><code>str</code></td><td><code>"PRG"</code></td><td><code>string</code></td><td>Neměnný (immutable).</td></tr>
+  <tr><td><code>None</code></td><td><code>None</code></td><td><code>NULL</code> / <code>void</code></td><td>Porovnává se přes <code>is None</code>.</td></tr>
+  <tr><td><code>Decimal</code></td><td><code>Decimal("12.50")</code></td><td><code>decimal(p,s)</code></td><td>Přesná desetinná čísla.</td></tr>
+  <tr><td><code>datetime</code> / <code>date</code></td><td><code>datetime(2026,3,29,2,30)</code></td><td><code>timestamp</code> / <code>date</code></td><td><code>datetime</code> je podtřída <code>date</code>!</td></tr>
+</table>
+
+<pre><code>print(type(42), type(3.14), type("ahoj"), type(True), type(None))</code></pre>
+<pre class="output">&lt;class 'int'&gt; &lt;class 'float'&gt; &lt;class 'str'&gt; &lt;class 'bool'&gt; &lt;class 'NoneType'&gt;</pre>
+
+<div class="box trap">
+  <strong class="title">Zrada: bool je int, datetime je date</strong>
+  <code>isinstance(value, int)</code> vrátí <code>True</code> i pro <code>True</code>. Když tedy rozhoduješ podle typu,
+  záleží na <strong>pořadí</strong> podmínek — nejdřív konkrétnější typ (<code>bool</code>, <code>datetime</code>), pak obecnější.
+</div>
+<pre><code>print(isinstance(True, int), True + True)
+print(isinstance(datetime(2026, 1, 1), date))</code></pre>
+<pre class="output">True 2
+True</pre>
+
+<h2>2. Peníze: <code>Decimal</code>, ne <code>float</code></h2>
+<pre><code>from decimal import Decimal
+
+print(0.1 + 0.2, 0.1 + 0.2 == 0.3)
+print(Decimal("0.1") + Decimal("0.2"), Decimal(0.1))</code></pre>
+<pre class="output">0.30000000000000004 False
+0.3 0.1000000000000000055511151231257827021181583404541015625</pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  <code>float</code> ukládá čísla binárně a 0.1 v binární soustavě nejde zapsat přesně (jako 1/3 v desítkové).
+  <code>Decimal("0.1")</code> z <strong>textu</strong> je přesně 0.1. Pozor: <code>Decimal(0.1)</code> z floatu převezme
+  i tu nepřesnost — vždy vytvářej Decimal ze stringu. Ve Sparku je to totéž: castky ukládej jako <code>decimal(12,2)</code>, ne <code>double</code>.
+</div>
+<p>Zaokrouhlení na 2 místa: <code>Decimal("0.005").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)</code> → <code>Decimal('0.01')</code>.
+Neplatný text (<code>Decimal("abc")</code>) vyhodí <code>decimal.InvalidOperation</code>.</p>
+
+<h2>3. Kolekce</h2>
+<table>
+  <tr><th>Typ</th><th>Zápis</th><th>Měnitelný?</th><th>Pořadí?</th><th>Analogie</th></tr>
+  <tr><td><code>list</code></td><td><code>[1, 2, 3]</code></td><td>ano</td><td>ano</td><td>seznam sloupců pro <code>select(*cols)</code></td></tr>
+  <tr><td><code>tuple</code></td><td><code>("PRG", 10)</code></td><td>ne</td><td>ano</td><td>jeden <code>Row</code></td></tr>
+  <tr><td><code>dict</code></td><td><code>{"header": "true"}</code></td><td>ano</td><td>ano (od 3.7)</td><td><code>.options(**dict)</code>, JSON config</td></tr>
+  <tr><td><code>set</code></td><td><code>{"PRG", "BRN"}</code></td><td>ano</td><td>ne</td><td><code>distinct()</code></td></tr>
+  <tr><td><code>frozenset</code></td><td><code>frozenset({"csv"})</code></td><td>ne</td><td>ne</td><td>konstanta povolených hodnot</td></tr>
+</table>
+
+<pre><code>row = {"store": "PRG"}
+print(row.get("amount"), row.get("amount", "n/a"))   # row["amount"] by vyhodilo KeyError
+
+store, amount = ("PRG", 10)                          # rozbalení tuple
+print(store, amount)
+
+print(list(dict.fromkeys(["b", "a", "b", "c"])))     # deduplikace se zachováním pořadí</code></pre>
+<pre class="output">None n/a
+PRG 10
+['b', 'a', 'c']</pre>
+
+<h3>Truthiness — co je „nepravdivé“</h3>
+<pre><code>print(bool(""), bool("0"), bool([]), bool(0), bool(None), bool([0]))</code></pre>
+<pre class="output">False True False False False True</pre>
+<p>Prázdné kolekce, <code>0</code>, <code>""</code> a <code>None</code> jsou „falsy“. Proto <code>if not cleaned:</code> chytí prázdný string.
+Ale pozor: pro test na <code>None</code> používej <code>is None</code> — <code>if not value</code> by chytilo i nulu.</p>
+
+<h2>4. Mutabilita a reference</h2>
+<p>Proměnná v Pythonu je <strong>štítek na objektu</strong>, ne krabička s kopií. Přiřazení <code>b = a</code> nic nekopíruje.</p>
+<pre><code>a = [1, 2]
+b = a
+b.append(3)
+print(a, a is b)
+
+c = list(a)        # mělká kopie
+c.append(4)
+print(a, c)</code></pre>
+<pre class="output">[1, 2, 3] True
+[1, 2, 3] [1, 2, 3, 4]</pre>
+
+<h3>Mělká vs. hluboká kopie</h3>
+<pre><code>import copy
+
+base = {"spark": {"shuffle": 200}}
+shallow = dict(base)                 # kopíruje jen vnější dict
+shallow["spark"]["shuffle"] = 1
+print(base)
+
+base = {"spark": {"shuffle": 200}}
+deep = copy.deepcopy(base)           # kopíruje i vnořené objekty
+deep["spark"]["shuffle"] = 1
+print(base)</code></pre>
+<pre class="output">{'spark': {'shuffle': 1}}
+{'spark': {'shuffle': 200}}</pre>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  DataFrame je immutable — <code>df.withColumn(...)</code> vrací <em>nový</em> DataFrame a původní se nemění. Python
+  <code>list</code>/<code>dict</code> takové nejsou: <code>.append()</code>, <code>d[k] = v</code>, <code>.pop()</code> mění objekt
+  na místě a změnu uvidí každý, kdo drží referenci. Proto funkce v produkčním kódu vstupy nemutují a vrací nové objekty.
+</div>
+
+<h2>5. Past: mutable default argument</h2>
+<pre class="bad"><code>def bad(item, bucket=[]):      # [] se vytvoří JEDNOU, při definici funkce
+    bucket.append(item)
+    return bucket
+
+print(bad("a"), bad("b"))</code></pre>
+<pre class="output">['a', 'b'] ['a', 'b']</pre>
+<pre class="good"><code>def good(item: str, bucket: list[str] | None = None) -> list[str]:
+    if bucket is None:
+        bucket = []            # nový seznam při každém volání
+    bucket.append(item)
+    return bucket</code></pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  Defaultní hodnoty se vyhodnotí jednou, když Python čte <code>def</code>. Všechna volání bez <code>bucket</code> sdílí
+  <em>ten samý</em> list. Stejná past existuje v dataclassech — tam ji Python rovnou zakáže (lekce 02, <code>field(default_factory=list)</code>).
+</div>
+
+<h2>6. Type hinty</h2>
+<table>
+  <tr><th>Zápis</th><th>Význam</th></tr>
+  <tr><td><code>x: int</code></td><td>celé číslo</td></tr>
+  <tr><td><code>x: str | None</code></td><td>string nebo None (dřív <code>Optional[str]</code>)</td></tr>
+  <tr><td><code>x: list[str]</code></td><td>seznam stringů</td></tr>
+  <tr><td><code>x: dict[str, int]</code></td><td>slovník string → int</td></tr>
+  <tr><td><code>x: tuple[str, int]</code></td><td>dvojice (string, int)</td></tr>
+  <tr><td><code>x: tuple[type, ...]</code></td><td>tuple libovolné délky</td></tr>
+  <tr><td><code>x: Any</code></td><td>cokoliv (vypíná kontrolu)</td></tr>
+  <tr><td><code>def f() -&gt; None</code></td><td>funkce nic nevrací</td></tr>
+</table>
+<div class="box why">
+  <strong class="title">Proč, když je Python za běhu ignoruje?</strong>
+  Hinty jsou dokumentace, kterou kontroluje stroj: IDE podle nich napovídá, <code>mypy</code>/Pylance najdou chyby
+  ještě před spuštěním a code reviewer hned vidí, co funkce bere a vrací. <code>from __future__ import annotations</code>
+  na začátku souboru způsobí, že se hinty nevyhodnocují za běhu (jsou to jen stringy) — to se hodí v lekci 03 pro <code>TYPE_CHECKING</code>.
+</div>
+
+<h2>7. NumPy docstring — anatomie</h2>
+<pre><code>def safe_to_decimal(value: str | None) -> Decimal | None:
+    """Jedna věta shrnutí.
+
+    Delší popis (volitelný).
+
+    Parameters
+    ----------
+    value : str | None
+        Popis parametru.
+
+    Returns
+    -------
+    Decimal | None
+        Popis návratové hodnoty.
+
+    Raises
+    ------
+    ValueError
+        Kdy se vyhazuje.
+
+    Examples
+    --------
+    &gt;&gt;&gt; safe_to_decimal(" 3,5 ")
+    Decimal('3.50')
+    """</code></pre>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>classify_value</code>, <code>to_spark_type_name</code> — pořadí <code>isinstance</code> kontrol.</li>
+  <li><code>safe_to_decimal</code>, <code>sum_money</code> — <code>Decimal</code> ze stringu, <code>try/except InvalidOperation</code>.</li>
+  <li><code>append_item</code> — <code>None</code> jako default.</li>
+  <li><code>dedupe_preserve_order</code>, <code>count_by_key</code> — <code>dict.fromkeys</code>, <code>Counter</code>, <code>dict.get</code>.</li>
+  <li><code>merge_configs</code> — rekurze + <code>copy.deepcopy</code>, nemutovat vstupy.</li>
+</ul>
+
+<footer class="next"><a href="index.html">← Přehled</a><a href="01_python_basics.html">01 Python basics →</a></footer>
+</main>
+</body>
+</html>

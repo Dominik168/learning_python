@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>05 Časové zóny — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html" class="active">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>05 — Časové zóny: naive vs aware, DST</h1>
+<p class="subtitle">Cvičení: <code>src/05_timezones/cviceni.py</code> · testy: <code>pytest tests/exercises/test_05_timezones.py -v</code></p>
+
+<h2>1. Naive vs aware</h2>
+<table>
+  <tr><th></th><th>naive</th><th>aware</th></tr>
+  <tr><td>Vytvoření</td><td><code>datetime(2026, 3, 29, 2, 30)</code></td><td><code>datetime(2026, 7, 1, 12, 0, tzinfo=ZoneInfo("Europe/Prague"))</code></td></tr>
+  <tr><td><code>tzinfo</code></td><td><code>None</code></td><td>zóna</td></tr>
+  <tr><td>Význam</td><td>„hodiny na zdi“ — nevíme kde</td><td>jednoznačný okamžik v čase</td></tr>
+  <tr><td>Spark obdoba</td><td><code>TIMESTAMP_NTZ</code></td><td><code>TIMESTAMP</code> (interně UTC okamžik)</td></tr>
+</table>
+<pre><code>from datetime import UTC, datetime
+from zoneinfo import ZoneInfo
+
+naive = datetime(2026, 3, 29, 2, 30)
+print(naive.tzinfo, naive.utcoffset())
+
+prg = ZoneInfo("Europe/Prague")
+aware = datetime(2026, 7, 1, 12, 0, tzinfo=prg)
+print(aware, aware.utcoffset())
+print(aware.astimezone(UTC))</code></pre>
+<pre class="output">None None
+2026-07-01 12:00:00+02:00 2:00:00
+2026-07-01 10:00:00+00:00</pre>
+<pre><code>datetime(2026, 1, 1) &lt; datetime(2026, 1, 1, tzinfo=UTC)</code></pre>
+<pre class="output">TypeError: can't compare offset-naive and offset-aware datetimes</pre>
+
+<h2>2. <code>replace(tzinfo=...)</code> vs <code>astimezone(...)</code></h2>
+<pre><code>print(datetime(2026, 7, 1, 12, 0).replace(tzinfo=prg))             # "tohle je pražský čas" — hodiny se nemění
+print(datetime(2026, 7, 1, 12, 0, tzinfo=UTC).astimezone(prg))     # "kolik je v Praze, když je 12:00 UTC" — přepočet</code></pre>
+<pre class="output">2026-07-01 12:00:00+02:00
+2026-07-01 14:00:00+02:00</pre>
+<table>
+  <tr><th>Metoda</th><th>Mění hodiny?</th><th>Mění okamžik?</th><th>Kdy</th></tr>
+  <tr><td><code>replace(tzinfo=z)</code></td><td>ne</td><td>ano</td><td>naive čas z CSV → „přilep“ mu zónu, ve které byl zapsán</td></tr>
+  <tr><td><code>astimezone(z)</code></td><td>ano</td><td>ne</td><td>aware čas → zobraz ho v jiné zóně</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Zrada</strong>
+  <code>replace(tzinfo=...)</code> na <em>aware</em> datetime tiše změní okamžik. Proto <code>make_aware</code> v cvičení
+  aware vstup odmítne <code>ValueError</code>em.
+</div>
+
+<h2>3. DST (letní čas) v Praze 2026</h2>
+<table>
+  <tr><th>Datum</th><th>Co se stane</th><th>Důsledek</th></tr>
+  <tr><td>neděle 29. 3. 2026</td><td>02:00 → 03:00 (+01:00 → +02:00)</td><td>02:00–02:59 <strong>neexistuje</strong> (díra), den má 23 h</td></tr>
+  <tr><td>neděle 25. 10. 2026</td><td>03:00 → 02:00 (+02:00 → +01:00)</td><td>02:00–02:59 nastane <strong>dvakrát</strong> (fold), den má 25 h</td></tr>
+</table>
+
+<h3>Díra (neexistující čas)</h3>
+<pre><code>gap = datetime(2026, 3, 29, 2, 30, tzinfo=prg)
+print(gap.utcoffset(), gap.astimezone(UTC), gap.astimezone(UTC).astimezone(prg))</code></pre>
+<pre class="output">1:00:00 2026-03-29 01:30:00+00:00 2026-03-29 03:30:00+02:00</pre>
+<p>Python neexistující 02:30 nevyhodí jako chybu — použije offset <em>před</em> změnou (+01:00) → 01:30 UTC, což je zpátky
+v Praze 03:30. Tenhle „round-trip neodpovídá“ trik použiješ v <code>is_nonexistent_local_time</code>.</p>
+
+<h3>Dvojznačná hodina (fold)</h3>
+<pre><code>amb0 = datetime(2026, 10, 25, 2, 30, tzinfo=prg, fold=0)   # první výskyt (ještě letní čas)
+amb1 = datetime(2026, 10, 25, 2, 30, tzinfo=prg, fold=1)   # druhý výskyt (už zimní čas)
+print(amb0.utcoffset(), amb1.utcoffset(), amb0.astimezone(UTC), amb1.astimezone(UTC))</code></pre>
+<pre class="output">2:00:00 1:00:00 2026-10-25 00:30:00+00:00 2026-10-25 01:30:00+00:00</pre>
+
+<h3>Zrada: odčítání aware časů ve stejné zóně</h3>
+<pre class="bad"><code>x = datetime(2026, 3, 30, tzinfo=prg) - datetime(2026, 3, 29, tzinfo=prg)
+print(x)</code></pre>
+<pre class="output">1 day, 0:00:00</pre>
+<pre class="good"><code>y = datetime(2026, 3, 30, tzinfo=prg).astimezone(UTC) - datetime(2026, 3, 29, tzinfo=prg).astimezone(UTC)
+print(y)</code></pre>
+<pre class="output">23:00:00</pre>
+<div class="box why">
+  <strong class="title">Proč?</strong>
+  Když mají oba datetime <em>stejný</em> <code>tzinfo</code> objekt, Python je odečte jako „hodiny na zdi“ a offset
+  ignoruje. Skutečně uplynulý čas dostaneš až po převodu do UTC. Pravidlo: <strong>počítej v UTC, zobrazuj lokálně.</strong>
+</div>
+
+<h2>4. Spark</h2>
+<pre><code>from pyspark.sql import functions as F
+
+df.withColumn(
+    "sold_at_utc",
+    F.to_utc_timestamp(F.to_timestamp("sold_at", "yyyy-MM-dd HH:mm:ss"), "Europe/Prague"),
+)</code></pre>
+<p>Ověřené chování Sparku 4.3 (session time zone = UTC):</p>
+<table>
+  <tr><th>Lokální <code>sold_at</code> (Praha)</th><th><code>sold_at_utc</code></th><th>Pozn.</th></tr>
+  <tr><td>2026-03-29 01:30:00</td><td>2026-03-29 00:30:00</td><td>ještě zimní čas</td></tr>
+  <tr><td>2026-03-29 02:30:00</td><td>2026-03-29 01:30:00</td><td>díra → posun dopředu (= 03:30 CEST)</td></tr>
+  <tr><td>2026-03-29 03:30:00</td><td>2026-03-29 01:30:00</td><td>letní čas — <strong>stejný UTC okamžik jako řádek nad tím!</strong></td></tr>
+  <tr><td>2026-10-25 02:30:00</td><td>2026-10-25 00:30:00</td><td>dvojznačné → první výskyt (+02:00)</td></tr>
+  <tr><td>2026-07-01 12:00:00</td><td>2026-07-01 10:00:00</td><td>léto</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Zrada v testech: <code>collect()</code> a lokální zóna počítače</strong>
+  PySpark při <code>collect()</code> převede <code>TimestampType</code> na <em>naive</em> Python <code>datetime</code>
+  v zóně <strong>operačního systému</strong>, ne v <code>spark.sql.session.timeZone</code>. Na počítači s pražskou zónou
+  přišlo <code>2026-03-29 01:30 UTC</code> z <code>collect()</code> jako <code>datetime(2026, 3, 29, 3, 30)</code> (ověřeno). Testy proto porovnávají text:
+  <code>F.date_format("sold_at_utc", "yyyy-MM-dd HH:mm:ss")</code> se session zónou UTC → deterministické.
+</div>
+<div class="box spark">
+  <strong class="title">Formáty</strong>
+  Python <code>strptime</code> používá <code>%Y-%m-%d %H:%M:%S</code>, Spark Java patterny <code>yyyy-MM-dd HH:mm:ss</code>.
+  <code>mm</code> = minuty, <code>MM</code> = měsíc — klasický zdroj chyb.
+</div>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>is_aware</code>, <code>make_aware</code>, <code>to_utc</code>, <code>parse_local_timestamp</code> — stavební kameny, navzájem se volají.</li>
+  <li><code>elapsed_hours</code> — převod do UTC před odčítáním.</li>
+  <li><code>is_nonexistent_local_time</code>, <code>is_ambiguous_local_time</code> — round-trip trik a <code>fold</code>.</li>
+  <li><code>local_to_utc_column</code> — Spark verze (<code>to_timestamp</code> + <code>to_utc_timestamp</code>).</li>
+</ul>
+
+<footer class="next"><a href="04_inheritance_abc.html">← 04 Dědičnost &amp; ABC</a><a href="06_logging.html">06 Logging →</a></footer>
+</main>
+</body>
+</html>

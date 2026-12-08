@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Testování — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html" class="active">Testování</a>
+</nav>
+<main>
+<h1>Testování: pytest + unittest.mock</h1>
+<p class="subtitle">Průřezové téma — čti průběžně. Všechny testy v <code>tests/</code> jsou živé příklady.</p>
+
+<h2>1. pytest za 2 minuty</h2>
+<pre><code># tests/test_example.py   ← soubor test_*.py, funkce test_*
+def add(a: int, b: int) -> int:
+    return a + b
+
+def test_add() -> None:
+    assert add(2, 3) == 5          # obyčejný assert, pytest ukáže detailní rozdíl
+
+def test_raises() -> None:
+    with pytest.raises(ValueError, match="empty"):
+        raise ValueError("name must not be empty")</code></pre>
+<table>
+  <tr><th>Příkaz</th><th>Co dělá</th></tr>
+  <tr><td><code>pytest</code></td><td>spustí <code>testpaths</code> z <code>pyproject.toml</code></td></tr>
+  <tr><td><code>pytest path/test_x.py -v</code></td><td>jeden soubor, název každého testu</td></tr>
+  <tr><td><code>pytest -k "money and not sum"</code></td><td>filtr podle názvu</td></tr>
+  <tr><td><code>pytest -x</code></td><td>zastav na první chybě</td></tr>
+  <tr><td><code>pytest -m "not spark"</code></td><td>přeskoč testy označené <code>@pytest.mark.spark</code></td></tr>
+  <tr><td><code>pytest --lf</code></td><td>jen naposledy padající testy</td></tr>
+  <tr><td><code>pytest -s</code></td><td>nezachytávat stdout (uvidíš případné printy při ladění)</td></tr>
+</table>
+
+<h2>2. Fixtures — příprava a úklid</h2>
+<pre><code>@pytest.fixture
+def csv_file(tmp_path: Path) -> Path:      # tmp_path = vestavěná fixture, dočasný adresář
+    path = tmp_path / "sales.csv"
+    path.write_text("id,amount\nT1,10\n", encoding="utf-8")
+    return path
+
+def test_reads(csv_file: Path) -> None:     # pytest fixture předá podle JMÉNA parametru
+    assert csv_file.exists()</code></pre>
+<table>
+  <tr><th><code>scope</code></th><th>Jak často se vytvoří</th><th>Příklad</th></tr>
+  <tr><td><code>"function"</code> (default)</td><td>pro každý test znovu</td><td>testovací data, <code>MagicMock</code></td></tr>
+  <tr><td><code>"module"</code></td><td>jednou za soubor</td><td><code>m</code> = načtený modul lekce</td></tr>
+  <tr><td><code>"session"</code></td><td>jednou za celý běh</td><td><code>spark</code> (start JVM trvá sekundy)</td></tr>
+</table>
+<p>Fixture s <code>yield</code> = setup + teardown:</p>
+<pre><code>@pytest.fixture(scope="session")
+def spark() -> Iterator[SparkSession]:
+    session = SparkSession.builder.master("local[1]").getOrCreate()
+    yield session          # tady běží testy
+    session.stop()         # úklid po všech testech</code></pre>
+<p>Fixtures sdílené více soubory patří do <code>conftest.py</code> (pytest ho načte automaticky, neimportuje se).</p>
+<table>
+  <tr><th>Vestavěná fixture</th><th>K čemu</th></tr>
+  <tr><td><code>tmp_path</code></td><td>dočasný adresář (<code>pathlib.Path</code>)</td></tr>
+  <tr><td><code>monkeypatch</code></td><td>dočasně změnit env proměnnou, atribut, slovník (<code>monkeypatch.setenv</code>)</td></tr>
+  <tr><td><code>caplog</code></td><td>zachycení logů</td></tr>
+  <tr><td><code>capsys</code></td><td>zachycení stdout/stderr (test „nikdy nepiš print“)</td></tr>
+</table>
+
+<h2>3. Parametrizace — jeden test, víc případů</h2>
+<pre><code>@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("12.5", Decimal("12.50")),
+        (" 3,5 ", Decimal("3.50")),
+        ("", None),
+    ],
+)
+def test_safe_to_decimal(raw: str, expected: Decimal | None) -> None:
+    assert safe_to_decimal(raw) == expected</code></pre>
+<p>V reportu je každý případ samostatný test: <code>test_safe_to_decimal[12.5-expected0]</code>.</p>
+
+<h2>4. <code>MagicMock</code> — falešný objekt, který si všechno pamatuje</h2>
+<pre><code>from unittest.mock import MagicMock, call
+
+m = MagicMock(return_value=42)
+print(m(1, x=2), m.call_args, m.call_count)</code></pre>
+<pre class="output">42 call(1, x=2) 1</pre>
+<p>Každý atribut a každé volání MagicMocku vrátí další MagicMock — proto funguje řetězení jako u Sparku:</p>
+<pre><code>spark = MagicMock()
+df = spark.read.options(header="true").csv("/data")
+print(df)
+spark.read.options.assert_called_once_with(header="true")</code></pre>
+<pre class="output">&lt;MagicMock name='mock.read.options().csv()' id='...'&gt;</pre>
+<table>
+  <tr><th>API</th><th>K čemu</th></tr>
+  <tr><td><code>mock.return_value = x</code></td><td>co vrátí volání <code>mock()</code></td></tr>
+  <tr><td><code>mock.side_effect = Exception("x")</code></td><td>volání vyhodí výjimku</td></tr>
+  <tr><td><code>mock.side_effect = [1, 2, 3]</code></td><td>postupné návratové hodnoty</td></tr>
+  <tr><td><code>mock.assert_called_once_with(...)</code></td><td>zavoláno právě jednou s těmito argumenty</td></tr>
+  <tr><td><code>mock.assert_not_called()</code></td><td>nezavoláno</td></tr>
+  <tr><td><code>mock.call_args_list</code></td><td>seznam všech volání (<code>[call(...), ...]</code>)</td></tr>
+  <tr><td><code>parent.mock_calls</code></td><td>všechna volání všech „dětí“ v pořadí → ověření pořadí kroků</td></tr>
+  <tr><td><code>MagicMock(spec=Trida)</code></td><td>mock má jen atributy skutečné třídy (chrání před překlepy)</td></tr>
+</table>
+
+<h2>5. <code>patch</code> — dočasně vyměnit něco, co nejde injektovat</h2>
+<pre><code>from unittest.mock import patch
+
+with patch.object(BaseExtractor, "transform", autospec=True, side_effect=BaseExtractor.transform) as spy:
+    extractor.run()
+spy.assert_called_once()</code></pre>
+<div class="box why">
+  <strong class="title">DI vs patch</strong>
+  Když je závislost injektovaná (SparkSession, logger, hodiny v konstruktoru), předáš mock rovnou — žádný
+  <code>patch</code> není potřeba. <code>patch</code> je nouzové řešení pro kód, který si závislost vytváří sám
+  (<code>datetime.now()</code>, <code>SparkSession.builder.getOrCreate()</code> uvnitř metody). Hodně <code>patch</code> v testech =
+  signál, že kód by šel napsat lépe s DI.
+</div>
+
+<h2>6. Co mockovat a co ne</h2>
+<table>
+  <tr><th>Mockuj</th><th>Nemockuj</th></tr>
+  <tr><td>Hranice systému: síť, Spark session v unit testech, hodiny, logger, souborový systém (nebo použij <code>tmp_path</code>)</td><td>Testovaný objekt samotný</td></tr>
+  <tr><td>Pomalé nebo nedeterministické věci</td><td>Jednoduché datové objekty (dataclass config — vytvoř skutečný)</td></tr>
+  <tr><td>Spolupracovníky, u kterých ověřuješ <em>interakci</em> (pořadí kroků)</td><td>DataFrame logiku — tu ověř na lokální SparkSession se skutečnými daty</td></tr>
+</table>
+
+<h2>7. Struktura testu: Arrange – Act – Assert</h2>
+<pre><code>def test_sales_reader_uses_injected_session(m) -> None:
+    # Arrange
+    spark = MagicMock()
+    reader = m.SalesReader(spark, {"delimiter": ";"})
+
+    # Act
+    result = reader.read_csv("/data/sales/")
+
+    # Assert
+    spark.read.options.assert_called_once_with(header="true", delimiter=";")
+    assert result is spark.read.options.return_value.csv.return_value</code></pre>
+
+<footer class="next"><a href="06_logging.html">← 06 Logging</a><a href="index.html">Přehled →</a></footer>
+</main>
+</body>
+</html>

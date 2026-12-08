@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>04 Dědičnost &amp; ABC — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html" class="active">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>04 — Dědičnost, ABC, Template Method (loader pattern)</h1>
+<p class="subtitle">Cvičení: <code>src/04_inheritance_abc/cviceni.py</code> · testy: <code>pytest tests/exercises/test_04_inheritance_abc.py -v</code></p>
+
+<h2>1. Problém, který to řeší</h2>
+<p>Máš 5 zdrojů (CSV z obchodů, JSON z API, Parquet z partnera…). Každý se <em>načítá</em> jinak, ale zbytek je
+stejný: validace schématu → normalizace časů → doplnění metadat → logování. V notebookovém světě vznikne 5 notebooků
+s copy-paste kódem. Loader pattern to řeší takto:</p>
+<pre><code>BaseLoader (ABC)                  ← společná kostra + společné kroky
+├── run()                         ← TEMPLATE METHOD: pevné pořadí kroků
+├── load_source_data()  @abstract ← "díra", kterou MUSÍ vyplnit podtřída
+├── validate_schema()             ← společný krok (podtřída může přepsat)
+└── normalize_timestamps()        ← společný krok
+      ▲
+      ├── CsvLoader               ← implementuje jen load_source_data()
+      ├── JsonLoader
+      └── ParquetLoader</code></pre>
+
+<h2>2. Dědičnost a <code>super()</code></h2>
+<pre><code>class BaseExtractor:
+    def __init__(self, source_name: str) -> None:
+        if not source_name:
+            raise ValueError("source_name must not be empty")
+        self._source_name = source_name
+
+class InMemoryExtractor(BaseExtractor):          # dědí ze BaseExtractor
+    def __init__(self, source_name: str, records: list[dict]) -> None:
+        super().__init__(source_name)            # nech předka udělat SVOU část (validace + uložení)
+        self._records = [dict(r) for r in records]</code></pre>
+<div class="box trap">
+  <strong class="title">Zrada: zapomenutý <code>super().__init__</code></strong>
+  Když podtřída definuje vlastní <code>__init__</code> a nezavolá <code>super().__init__(...)</code>, kód předka se
+  <strong>vůbec nespustí</strong> — chybí validace i atributy (<code>AttributeError: ... has no attribute '_source_name'</code> až
+  později v <code>run()</code>). Když podtřída žádný <code>__init__</code> nemá, zdědí ho celý (to je případ <code>CsvLoader</code> v capstone).
+</div>
+
+<h3>MRO — kde Python hledá metodu</h3>
+<pre><code>print(Csv.__mro__)</code></pre>
+<pre class="output">(&lt;class '__main__.Csv'&gt;, &lt;class '__main__.Base'&gt;, &lt;class 'abc.ABC'&gt;, &lt;class 'object'&gt;)</pre>
+<p><code>self.extract()</code> se hledá v tomhle pořadí — nejdřív v třídě instance, pak v předcích. Proto když
+<code>Base.run()</code> volá <code>self.extract()</code>, zavolá se verze z <strong>podtřídy</strong>.</p>
+
+<h2>3. <code>ABC</code> a <code>@abstractmethod</code></h2>
+<pre><code>from abc import ABC, abstractmethod
+
+class Base(ABC):
+    @abstractmethod
+    def extract(self): ...           # žádná implementace, jen "smlouva"
+
+    def run(self):
+        return f"run -&gt; {self.extract()}"
+
+class Incomplete(Base):
+    pass
+
+class Csv(Base):
+    def extract(self):
+        return "csv data"
+
+Base()
+Incomplete()
+print(Csv().run())</code></pre>
+<pre class="output">TypeError: Can't instantiate abstract class Base without an implementation for abstract method 'extract'
+TypeError: Can't instantiate abstract class Incomplete without an implementation for abstract method 'extract'
+run -&gt; csv data</pre>
+<div class="box why">
+  <strong class="title">Proč ABC, když by stačilo <code>raise NotImplementedError</code>?</strong>
+  S <code>NotImplementedError</code> zjistíš chybu až když se metoda zavolá — třeba po 20 minutách běhu jobu. ABC ti
+  nedovolí ani <em>vytvořit</em> instanci neúplné třídy, takže chyba vyletí okamžitě (a test ji chytí).
+</div>
+
+<h2>4. Template Method</h2>
+<pre><code>class BaseExtractor(ABC):
+    def run(self) -> list[Record]:           # šablona — podtřídy ji NEpřepisují
+        records = self.extract()             # krok 1: abstraktní (každý zdroj jinak)
+        valid = self.validate(records)       # krok 2: hook s výchozí implementací
+        transformed = self.transform(valid)  # krok 3: hook s výchozí implementací
+        return [{**r, "_source": self.source_name} for r in transformed]</code></pre>
+<table>
+  <tr><th>Typ metody</th><th>V předkovi</th><th>Podtřída</th></tr>
+  <tr><td>Template method (<code>run</code>)</td><td>hotová, řídí pořadí</td><td>nepřepisuje</td></tr>
+  <tr><td>Abstraktní krok (<code>extract</code>)</td><td><code>@abstractmethod</code>, bez těla</td><td><strong>musí</strong> implementovat</td></tr>
+  <tr><td>Hook (<code>validate</code>, <code>transform</code>)</td><td>rozumná výchozí implementace</td><td><strong>může</strong> přepsat (často s <code>super()</code>)</td></tr>
+</table>
+<div class="box spark">
+  <strong class="title">Databricks analogie</strong>
+  Template method je jako Databricks job s pevnými tasky <code>extract → validate → transform</code>. Každý zdroj si jen
+  „dosadí“ svůj notebook do tasku <em>extract</em>. Orchestrace se nekopíruje.
+</div>
+
+<h3>Přepsání hooku se zachováním chování předka</h3>
+<pre><code>class NormalizingCsvExtractor(CsvFileExtractor):
+    def transform(self, records):
+        records = super().transform(records)   # nejdřív to, co dělá předek
+        return [{k: v.strip() for k, v in r.items()} for r in records]   # pak něco navíc</code></pre>
+
+<h2>5. Polymorfismus</h2>
+<pre><code>def run_all(extractors: Iterable[BaseExtractor]) -> dict[str, int]:
+    return {e.source_name: len(e.run()) for e in extractors}
+
+run_all([InMemoryExtractor(...), CsvFileExtractor(...), mock_extractor])</code></pre>
+<p><code>run_all</code> nezná konkrétní třídy, zná jen rozhraní předka. Díky tomu mu v testu podstrčíš
+<code>MagicMock(spec=BaseExtractor)</code> a otestuješ ho bez souborů.</p>
+
+<h2>6. Mockování v testech dědičnosti</h2>
+<h3>Ověření pořadí kroků Template Method</h3>
+<pre><code>extractor = InMemoryExtractor("mem", [])
+manager = MagicMock()
+extractor.extract = manager.extract          # nahradíme metody INSTANCE mocky,
+extractor.validate = manager.validate        # které jsou "děti" jednoho rodiče →
+extractor.transform = manager.transform      # rodič zaznamená pořadí volání
+manager.extract.return_value = ["raw"]
+manager.validate.return_value = ["valid"]
+manager.transform.return_value = [{"id": 1}]
+
+extractor.run()
+assert manager.mock_calls == [call.extract(), call.validate(["raw"]), call.transform(["valid"])]</code></pre>
+
+<h3><code>spec=</code> chrání před překlepy</h3>
+<pre><code>s = MagicMock(spec=Base)
+s.load()</code></pre>
+<pre class="output">AttributeError: Mock object has no attribute 'load'</pre>
+<p>Bez <code>spec</code> by <code>MagicMock</code> ochotně „měl“ jakoukoliv metodu a test s překlepem by prošel.</p>
+
+<h3><code>patch.object</code> — dočasně vyměnit metodu třídy</h3>
+<pre><code>original = BaseExtractor.transform
+with patch.object(BaseExtractor, "transform", autospec=True, side_effect=original) as spy:
+    NormalizingCsvExtractor("norm", path).run()
+spy.assert_called_once()          # podtřída opravdu zavolala super().transform</code></pre>
+<p>Víc o mockování: <a href="testing.html">Testování</a>.</p>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>BaseExtractor</code> — <code>__init__</code> s validací, read-only <code>source_name</code>, <strong>abstraktní</strong> <code>extract</code>, hooky, <code>run</code>.</li>
+  <li><code>InMemoryExtractor</code>, <code>CsvFileExtractor</code> — <code>required_fields</code> na úrovni třídy, <code>super().__init__</code>.</li>
+  <li><code>NormalizingCsvExtractor</code> — přepíše jen <code>transform</code> a volá <code>super()</code>.</li>
+  <li><code>run_all</code> — polymorfismus, duplicitní názvy → <code>ValueError</code>.</li>
+</ul>
+<div class="box tip">
+  <strong class="title">Příprava na capstone</strong>
+  Capstone „Multi-Store Sales Ingestion Pipeline“ je přesně tenhle vzor, jen nad Spark DataFrame:
+  <code>BaseLoader(ABC)</code> s <code>run()</code> jako template method a <code>CsvLoader</code> implementující <code>load_source_data()</code>.
+</div>
+
+<footer class="next"><a href="03_pyspark_transformations.html">← 03 PySpark transformace</a><a href="05_timezones.html">05 Časové zóny →</a></footer>
+</main>
+</body>
+</html>

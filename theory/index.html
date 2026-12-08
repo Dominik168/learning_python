@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>learning_vigre — teorie</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html" class="active">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>learning_vigre</h1>
+<p class="subtitle">Z notebooků do „plain Python“ software-engineering stylu — pro data engineera, který zná Spark.</p>
+
+<h2>Jak s repem pracovat</h2>
+<table>
+  <tr><th>Soubor / adresář</th><th>K čemu je</th></tr>
+  <tr><td><code>src/NN_tema/reseni.py</code></td><td>Kompletní komentované referenční řešení. Dívej se do něj, až když jsi opravdu zaseknutý.</td></tr>
+  <tr><td><code>src/NN_tema/cviceni.py</code></td><td>Stejné signatury a docstringy, těla <code>raise NotImplementedError</code> + nápovědy. <strong>Tohle píšeš ty.</strong></td></tr>
+  <tr><td><code>tests/unit/</code></td><td>Testy referenčního řešení. Musí být vždy 100 % zelené.</td></tr>
+  <tr><td><code>tests/exercises/</code></td><td>Tytéž testy, ale proti <code>cviceni.py</code>. Červené, dokud cvičení nedopíšeš.</td></tr>
+  <tr><td><code>tests/integration/</code></td><td>End-to-end test se skutečnou SparkSession a CSV soubory na disku.</td></tr>
+  <tr><td><code>check_cviceni.py</code></td><td>Tabulka progressu po lekcích.</td></tr>
+</table>
+
+<span class="label">Příkazy (spouštěj z adresáře learning_vigre)</span>
+<pre><code># aktivace virtualenvu (jednou za terminál)
+..\.venv\Scripts\Activate.ps1
+
+pytest                                        # unit + integration (referenční řešení)
+pytest tests/exercises/test_00_datatypes.py -v  # moje cvičení k lekci 00
+pytest tests/exercises/test_00_datatypes.py -k classify -v   # jen testy obsahující "classify"
+python check_cviceni.py                       # progress všech lekcí
+python check_cviceni.py 00 -v                 # lekce 00 + seznam padajících testů
+black . ; isort .                             # formátování (line-length 120)</code></pre>
+
+<div class="box tip">
+  <strong class="title">Doporučený rytmus</strong>
+  Přečti teorii → spusť testy cvičení (uvidíš červenou) → napiš <em>jednu</em> funkci → spusť jen její testy
+  (<code>-k nazev</code>) → zelená → další funkce. Malé kroky, rychlá zpětná vazba — stejně jako když v notebooku
+  pouštíš jednu buňku.
+</div>
+
+<h2>Lekce</h2>
+<div class="cards">
+  <a class="card" href="00_datatypes.html"><h3>00 Datové typy</h3><p>int/float/bool/None, Decimal pro peníze, list/dict/set/tuple, mutabilita, mutable default past, type hinty.</p></a>
+  <a class="card" href="01_python_basics.html"><h3>01 Python basics</h3><p>*args/**kwargs, dekorátory, context managery, generátory, dunder metody.</p></a>
+  <a class="card" href="02_classes_dataclasses.html"><h3>02 Třídy &amp; dataclassy</h3><p>__init__, _private, @property, @staticmethod, @classmethod, @dataclass, field(default_factory).</p></a>
+  <a class="card" href="03_pyspark_transformations.html"><h3>03 PySpark transformace</h3><p>Dependency injection SparkSession, transformace jako třídy, TYPE_CHECKING, Protocol.</p></a>
+  <a class="card" href="04_inheritance_abc.html"><h3>04 Dědičnost &amp; ABC</h3><p>ABC, @abstractmethod, Template Method, super(), loader pattern, polymorfismus.</p></a>
+  <a class="card" href="05_timezones.html"><h3>05 Časové zóny</h3><p>Naive vs aware datetime, zoneinfo, DST díra a dvojznačná hodina, Spark to_utc_timestamp.</p></a>
+  <a class="card" href="06_logging.html"><h3>06 Logging</h3><p>Proč nikdy print(), loggery, handlery, lazy formátování, logger.exception, caplog.</p></a>
+  <a class="card" href="testing.html"><h3>Testování</h3><p>pytest, fixtures, parametrize, MagicMock, patch, spec — průřezově pro všechny lekce.</p></a>
+</div>
+
+<h2>Slovníček: notebook → produkční Python</h2>
+<table>
+  <tr><th>V notebooku</th><th>V produkčním repu</th><th>Proč</th></tr>
+  <tr><td><code>spark</code> je globální proměnná</td><td>SparkSession se předá do konstruktoru</td><td>Test může podstrčit lokální session nebo mock.</td></tr>
+  <tr><td>Buňka s kódem</td><td>Metoda třídy / funkce v modulu</td><td>Jde importovat, znovu použít a otestovat.</td></tr>
+  <tr><td><code>dbutils.widgets</code> / parametry jobu</td><td><code>@dataclass</code> konfigurace</td><td>Typy, validace v <code>__post_init__</code>, defaulty na jednom místě.</td></tr>
+  <tr><td><code>display(df)</code>, <code>print()</code></td><td><code>logger.info(...)</code> + testy</td><td>Úrovně, formát, dá se vypnout/přesměrovat; ověření dělají testy.</td></tr>
+  <tr><td>„Spustím a podívám se“</td><td><code>pytest</code></td><td>Automatické, opakovatelné ověření při každé změně.</td></tr>
+  <tr><td><code>%run ./common</code></td><td><code>from package.module import X</code></td><td>Explicitní závislosti, IDE napovídá, žádný sdílený globální stav.</td></tr>
+</table>
+</main>
+</body>
+</html>

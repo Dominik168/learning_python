@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02 Třídy &amp; dataclassy — learning_vigre</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html" class="active">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>02 — Třídy, @property, @staticmethod/@classmethod, @dataclass</h1>
+<p class="subtitle">Cvičení: <code>src/02_classes_dataclasses/cviceni.py</code> · testy: <code>pytest tests/exercises/test_02_classes_dataclasses.py -v</code></p>
+
+<h2>1. Třída = data + chování pohromadě</h2>
+<p>V notebooku máš data (DataFrame, proměnné) a funkce zvlášť. Třída je „šablona“, která drží stav
+(<em>atributy</em>) a funkce, které nad ním pracují (<em>metody</em>). <code>self</code> je konkrétní instance — Python ho
+předá automaticky: <code>t.full_name()</code> je ve skutečnosti <code>TableName.full_name(t)</code>.</p>
+<pre><code>class TableName:
+    def __init__(self, catalog: str, schema: str, table: str) -> None:   # "konstruktor"
+        self._catalog = catalog        # atribut instance
+        self._schema = schema
+        self._table = table
+
+t = TableName("main", "sales", "orders")
+print(t._catalog)</code></pre>
+<pre class="output">main</pre>
+
+<h2>2. <code>_private</code> konvence</h2>
+<table>
+  <tr><th>Zápis</th><th>Význam</th><th>Vynucuje Python?</th></tr>
+  <tr><td><code>self.name</code></td><td>veřejné API</td><td>—</td></tr>
+  <tr><td><code>self._name</code></td><td>interní, „nesahej zvenku“ (ale testy a podtřídy můžou)</td><td>ne, jen dohoda</td></tr>
+  <tr><td><code>self.__name</code></td><td>name mangling → uloží se jako <code>_Trida__name</code></td><td>částečně (ochrana proti kolizím v podtřídách)</td></tr>
+</table>
+<pre><code>class S:
+    def __init__(self):
+        self.__secret = 1
+
+print(list(vars(S())))</code></pre>
+<pre class="output">['_S__secret']</pre>
+<div class="box tip">
+  <strong class="title">V praxi</strong>
+  Používej jedno podtržítko. Dvě jsou v produkčním kódu vzácná a spíš překáží.
+</div>
+
+<h2>3. <code>@property</code> — atribut, který je ve skutečnosti metoda</h2>
+<pre><code>class T:
+    def __init__(self, name):
+        self._name = name
+
+    @property
+    def name(self):               # čtení: t.name  (bez závorek!)
+        return self._name
+
+    @property
+    def upper(self):              # vypočítaná hodnota, nikde se neukládá
+        return self._name.upper()
+
+t = T("orders")
+print(t.name, t.upper)
+t.name = "x"</code></pre>
+<pre class="output">orders ORDERS
+AttributeError: property 'name' of 'T' object has no setter</pre>
+<p>Setter (validace při zápisu):</p>
+<pre><code>    @name.setter
+    def name(self, value: str) -> None:
+        if not value:
+            raise ValueError("empty")
+        self._name = value          # POZOR: self._name, ne self.name (to by volalo setter znovu → nekonečná rekurze)</code></pre>
+<div class="box why">
+  <strong class="title">Proč property a ne obyčejný atribut?</strong>
+  Read-only zvenku (nikdo omylem nepřepíše <code>loader.config</code>), validace při zápisu, vypočítané hodnoty
+  (<code>full_name</code>) — a volající kód vypadá stejně, jako by šlo o atribut. Můžeš začít s obyčejným atributem a
+  později ho změnit na property, aniž bys rozbil volající.
+</div>
+
+<h2>4. <code>@staticmethod</code> vs <code>@classmethod</code> vs obyčejná metoda</h2>
+<table>
+  <tr><th></th><th>První parametr</th><th>Přístup k</th><th>Typické použití</th></tr>
+  <tr><td>obyčejná metoda</td><td><code>self</code> (instance)</td><td>stav instance</td><td>většina logiky</td></tr>
+  <tr><td><code>@classmethod</code></td><td><code>cls</code> (třída)</td><td>třída, její atributy</td><td><strong>alternativní konstruktor</strong>: <code>from_dict</code>, <code>from_full_name</code></td></tr>
+  <tr><td><code>@staticmethod</code></td><td>žádný</td><td>nic</td><td>pomocná čistá funkce, která logicky patří ke třídě</td></tr>
+</table>
+<pre><code>class TableName:
+    @staticmethod
+    def is_valid_identifier(name: str) -> bool:
+        return name.isidentifier() and name.islower()
+
+    @classmethod
+    def from_full_name(cls, full_name: str) -> "TableName":
+        return cls(*full_name.split("."))     # cls, ne TableName → funguje i pro podtřídy
+
+TableName.is_valid_identifier("orders")       # volá se na TŘÍDĚ, bez instance
+TableName.from_full_name("main.sales.orders")</code></pre>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Tohle všechno už používáš: <code>SparkSession.builder</code> je atribut <em>třídy</em> (voláš ho bez instance),
+  <code>spark.createDataFrame(...)</code> je metoda instance a <code>spark.read</code> / <code>df.columns</code> jsou
+  <code>@property</code> — proto se píšou bez závorek.
+</div>
+
+<h2>5. <code>@dataclass</code> — třída pro data bez boilerplate</h2>
+<p>V lekci 01 jsi u <code>Money</code> ručně psal <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>. Dataclass je vygeneruje z anotací:</p>
+<pre><code>from dataclasses import dataclass, field, replace
+
+@dataclass
+class Cfg:
+    name: str                                            # povinné (bez defaultu) — musí být první
+    options: dict[str, str] = field(default_factory=dict)  # každá instance VLASTNÍ dict
+
+c1 = Cfg("prague")
+print(c1)                      # vygenerovaný __repr__
+print(c1 == Cfg("prague"))     # vygenerovaný __eq__ (porovná pole)
+c2 = replace(c1, name="brno")  # kopie s jinou hodnotou, c1 se nemění
+print(c2, c1)</code></pre>
+<pre class="output">Cfg(name='prague', options={})
+True
+Cfg(name='brno', options={}) Cfg(name='prague', options={})</pre>
+
+<h3>Mutable default — tady ho Python rovnou zakáže</h3>
+<pre class="bad"><code>@dataclass
+class Bad:
+    options: dict = {}</code></pre>
+<pre class="output">ValueError: mutable default &lt;class 'dict'&gt; for field options is not allowed: use default_factory</pre>
+<p><code>field(default_factory=dict)</code> = „zavolej <code>dict()</code> pro každou novou instanci“. Pro list s výchozím obsahem:
+<code>field(default_factory=lambda: ["id", "amount"])</code>.</p>
+
+<h3><code>__post_init__</code> — validace a normalizace</h3>
+<pre><code>@dataclass
+class SourceConfig:
+    name: str
+    file_format: str = "csv"
+
+    def __post_init__(self) -> None:        # běží na konci vygenerovaného __init__
+        self.file_format = self.file_format.lower()
+        if self.file_format not in {"csv", "json", "parquet"}:
+            raise ValueError(f"Unsupported format {self.file_format!r}")</code></pre>
+
+<h3><code>frozen=True</code> — neměnná instance</h3>
+<pre><code>@dataclass(frozen=True)
+class Col:
+    name: str
+
+Col("a").name = "b"</code></pre>
+<pre class="output">FrozenInstanceError: cannot assign to field 'name'</pre>
+<p>Frozen dataclass je navíc hashovatelný (jde dát do <code>set</code> a jako klíč <code>dict</code>).</p>
+
+<div class="box why">
+  <strong class="title">Proč dataclass jako konfigurace?</strong>
+  Místo <code>config["sourse_path"]</code> (překlep najdeš až za běhu) máš <code>config.source_path</code> s napovídáním v IDE,
+  typy, defaulty a validaci na jednom místě. V produkčních repech je typické: YAML/JSON → <code>Config.from_dict(...)</code> → dataclass → předání do konstruktoru loaderu.
+</div>
+
+<h2>6. Atribut třídy vs atribut instance</h2>
+<pre><code>class Reader:
+    DEFAULT_OPTIONS: ClassVar[dict[str, str]] = {"header": "true"}   # sdílí VŠECHNY instance
+
+    def __init__(self, options=None):
+        self._options = {**self.DEFAULT_OPTIONS, **(options or {})}   # vlastní kopie pro instanci</code></pre>
+<div class="box trap">
+  <strong class="title">Zrada</strong>
+  <code>self.DEFAULT_OPTIONS["sep"] = ";"</code> by změnilo dict pro všechny instance (je jen jeden). Proto se z class
+  atributu vždy dělá kopie.
+</div>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>ColumnSpec</code> — frozen dataclass, 3 pole, metoda <code>to_ddl</code>.</li>
+  <li><code>TableName</code> — <code>_private</code> atributy, read-only property, setter s validací, staticmethod, classmethod.</li>
+  <li><code>SourceConfig</code> — dataclass s <code>default_factory</code>, <code>__post_init__</code>, <code>from_dict</code> (classmethod), <code>with_option</code> (<code>replace</code>).</li>
+</ul>
+
+<footer class="next"><a href="01_python_basics.html">← 01 Python basics</a><a href="03_pyspark_transformations.html">03 PySpark transformace →</a></footer>
+</main>
+</body>
+</html>

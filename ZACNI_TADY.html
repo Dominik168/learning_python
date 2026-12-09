@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Začni tady — learning_python</title>
+<link rel="stylesheet" href="theory/style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="ZACNI_TADY.html" class="active">Začni tady</a>
+  <a href="theory/index.html">Teorie</a>
+  <a href="capstone_project/guide/guide.html">Capstone</a>
+  <a href="https://github.com/Dominik168/learning_python">GitHub</a>
+</nav>
+<main>
+<h1>Ahoj! Tohle je místo, kde se z tebe stane programátor</h1>
+<p class="subtitle">Python od nuly, ale ne nudně. Žádné "hello world" na třicet stránek. Rovnou stavíš věci, které se používají v opravdových firmách.</p>
+
+<h2>Co to vlastně je?</h2>
+<p>Tenhle kurz je <strong>cvičná dílna</strong>. Nečteš jen teorii, ale dopisuješ rozdělaný kód, spouštíš testy a vidíš,
+jak červená mění barvu na zelenou. Je to jako hra: každá správně napsaná funkce ti přidá bod a posune tě dál.
+Nejde o to, abys něco "odkoukal". Jde o to, abys to napsal sám a pochopil proč.</p>
+<p>A na konci neskončíš s hromadou poznámek. Postavíš <strong>skutečnou pipeline pro maloobchod</strong>, která sbírá
+tržby z prodejen v různých zemích, čistí je, převádí časy a ukládá výsledek do databáze. Takovou věc můžeš ukázat na pohovoru.</p>
+
+<div class="box tip">
+  <strong class="title">Pro koho to je</strong>
+  Pro kohokoli, kdo chce programovat v Pythonu a práci s daty. Nemusíš nic umět. Když už znáš notebooky nebo PySpark, poznáš,
+  jak se z "buněk v notebooku" dělá kód, který vydrží ostrý provoz.
+</div>
+
+<h2>Co budeš umět, až to projdeš</h2>
+<div class="cards">
+  <div class="card"><h3>Psát čistý Python</h3><p>Funkce, třídy, dekorátory, generátory. Kód, kterému rozumí i ostatní (a ty za půl roku).</p></div>
+  <div class="card"><h3>Pracovat s penězi a daty bez chyb</h3><p>Proč 0.1 + 0.2 není 0.3, a jak se s tím vyrovnat, aby ti nikdy nesedělo účetnictví špatně.</p></div>
+  <div class="card"><h3>Zpracovat velká data ve Sparku</h3><p>Transformace, které se dají testovat a znovu použít. Přesně takhle se píše v produkci.</p></div>
+  <div class="card"><h3>Zkrotit časové zóny</h3><p>Letní čas, Praha vs. Berlín, UTC. Nejčastější zdroj chyb v reportech a ty ho budeš mít pod kontrolou.</p></div>
+  <div class="card"><h3>Hlídat si, co se děje</h3><p>Logování místo "printů", ať u problému hned víš, co se stalo a kde.</p></div>
+  <div class="card"><h3>Psát testy a automatizovat</h3><p>Testy, které chytí chyby dřív než zákazník, a GitHub Actions, které je spustí samy při každé změně.</p></div>
+</div>
+
+<h2>Kde se to opravdu používá</h2>
+<p>Nic z toho nejsou akademické hříčky. Tyhle dovednosti se používají každý den:</p>
+<table>
+  <tr><th>Situace</th><th>Co z kurzu se hodí</th></tr>
+  <tr><td><strong>Každé ráno se načtou tržby z prodejen do firemního datového skladu</strong></td><td>Loadery (lekce 04), čištění dat (03), UTC (05), logování (06)</td></tr>
+  <tr><td><strong>Reporty o prodeji nesedí, protože nikdo neví, jestli jsou časy v Praze, nebo v Berlíně</strong></td><td>Časové zóny a DST (05)</td></tr>
+  <tr><td><strong>Faktury a platby se zaokrouhlují o halíř jinak než v účetnictví</strong></td><td>Decimal a zaokrouhlení (00)</td></tr>
+  <tr><td><strong>Po nasazení nové verze se najednou rozbije nějaká jiná část</strong></td><td>Testy (07) a CI (GitHub Actions)</td></tr>
+  <tr><td><strong>Nový kolega musí pochopit cizí kód za jeden den</strong></td><td>Třídy, dataclassy, docstringy, typové hinty (00, 02)</td></tr>
+  <tr><td><strong>Skript, který se musí spouštět každou noc sám</strong></td><td>Plánované workflow v GitHub Actions, konfigurace, logování</td></tr>
+</table>
+<p>Podobné věci najdeš v e-shopech, bankách, doručovacích službách, retailu, telekomunikacích, kdekoli, kde se sbírají a zpracovávají data.
+S tímhle základem se dostaneš i k automatizaci, backendu, strojovému učení nebo analytice. Python je švýcarský nůž.</p>
+
+<h2>Plán: lekce za lekcí</h2>
+<p>Každá lekce má stejný rytmus: <strong>přečti teorii → dopiš cvičení → spusť testy → zelená → další</strong>.</p>
+<div class="cards">
+  <a class="card" href="theory/00_datatypes.html"><h3>00 — Datové typy</h3><p>Čísla, texty, seznamy, slovníky. Proč se kód chová divně, když něco změníš na jednom místě.</p></a>
+  <a class="card" href="theory/01_python_basics.html"><h3>01 — Python basics</h3><p>Dekorátory, <code>with</code>, generátory. Triky, které z kódu dělají řemeslo.</p></a>
+  <a class="card" href="theory/02_classes_dataclasses.html"><h3>02 — Třídy &amp; dataclassy</h3><p>Jak zabalit data a chování dohromady. Základ každého většího programu.</p></a>
+  <a class="card" href="theory/03_pyspark_transformations.html"><h3>03 — PySpark transformace</h3><p>Zpracování velkých dat tak, aby to šlo testovat a znovu použít.</p></a>
+  <a class="card" href="theory/04_inheritance_abc.html"><h3>04 — Dědičnost &amp; ABC</h3><p>Jedna kostra, mnoho zdrojů dat. Takhle se píšou loadery v reálných projektech.</p></a>
+  <a class="card" href="theory/05_timezones.html"><h3>05 — Časové zóny</h3><p>UTC, letní čas a proč Praha není Berlín (někdy je, někdy ne).</p></a>
+  <a class="card" href="theory/06_logging.html"><h3>06 — Logging</h3><p>Jak programu dát hlas, aby ti řekl, co se děje.</p></a>
+  <a class="card" href="theory/07_writing_tests.html"><h3>07 — Psaní testů</h3><p>Přes testy pojistíš kód a poznáš, jestli ho někdo pokazil.</p></a>
+  <a class="card" href="theory/testing.html"><h3>Testování a CI</h3><p>pytest do hloubky a GitHub Actions: automatika, která za tebe hlídá kvalitu.</p></a>
+  <a class="card" href="capstone_project/guide/guide.html"><h3>Capstone</h3><p>Závěrečný projekt: pipeline pro maloobchod, od CSV až po databázi.</p></a>
+</div>
+
+<h3>Rozcestník podle tvého cíle</h3>
+<table>
+  <tr><th>Chceš…</th><th>Začni tady</th></tr>
+  <tr><td>Rozumět základům a nebýt zmatený</td><td><a href="theory/00_datatypes.html">Lekce 00</a>, pak postupně 01 a 02</td></tr>
+  <tr><td>Pracovat s daty ve Sparku</td><td><a href="theory/03_pyspark_transformations.html">Lekce 03</a> (nejdřív projdi 00 až 02)</td></tr>
+  <tr><td>Psát kód, který se nerozbije</td><td><a href="theory/07_writing_tests.html">Lekce 07</a> a <a href="theory/testing.html">Testování</a></td></tr>
+  <tr><td>Ukázat něco hotového</td><td><a href="capstone_project/guide/guide.html">Capstone</a></td></tr>
+</table>
+
+<h2>Jak začít (opravdu krok za krokem)</h2>
+<ol>
+  <li><strong>Nainstaluj si Python 3.12</strong> (nebo novější) a editor <strong>VS Code</strong>. Pokud pracuješ se Sparkem, přidej i Javu 17 nebo 21.</li>
+  <li><strong>Stáhni si repo:</strong>
+<pre><code>git clone https://github.com/Dominik168/learning_python.git
+cd learning_python</code></pre></li>
+  <li><strong>Vytvoř si "izolovanou krabici" na knihovny</strong> (virtuální prostředí) a nainstaluj vše potřebné:
+<pre><code>python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"</code></pre>
+  Na macOS a Linuxu místo aktivace napiš <code>source .venv/bin/activate</code>.</li>
+  <li><strong>Ověř, že to funguje:</strong> <code>pytest --version</code>.</li>
+  <li><strong>Otevři <a href="theory/00_datatypes.html">první lekci</a></strong> a přečti úvodní sekci "Jednoduše: o co tu jde".</li>
+  <li><strong>Dopiš první funkci</strong> v <code>src/00_datatypes/cviceni.py</code> a spusť:
+<pre><code>pytest tests/exercises/test_00_datatypes.py -k classify -v</code></pre></li>
+  <li>Zelená? Super, jdeš dál. Červená? To je v pořádku, výpis ti řekne, co chybí.</li>
+</ol>
+
+<div class="box why">
+  <strong class="title">Jak sledovat pokrok</strong>
+  <code>python check_cviceni.py</code> ti ukáže tabulku s pruhy, kolik cvičení máš v které lekci hotových.
+  A když pushneš na GitHub, stejnou tabulku najdeš i v záložce <strong>Actions</strong>. Dívat se, jak ten pruh roste, je překvapivě návykové.
+</div>
+
+<h2>Pravidla hry</h2>
+<ul>
+  <li><strong>Jedna funkce po druhé.</strong> Žádné hrdinství typu "napíšu všechno a pak to spustím".</li>
+  <li><strong>Řešení nejsou na odpis.</strong> Soubory <code>reseni.py</code> existují, ale koukni do nich až po několika pokusech a nápovědách.</li>
+  <li><strong>Chyby jsou učitelé.</strong> Přečti si výpis, zkus uhodnout příčinu, a teprve potom hledej radu.</li>
+  <li><strong>Neboj se ptát.</strong> Kurz je navržený tak, aby tě mohl provázet i asistent: soubor <a href="AGENTS.md">AGENTS.md</a>
+  popisuje celý kurz tak, aby mohl navázat jakýkoli AI nástroj a vést tě dál.</li>
+</ul>
+
+<h2>Co je v repu k čemu</h2>
+<table>
+  <tr><th>Složka / soubor</th><th>K čemu je</th></tr>
+  <tr><td><code>theory/</code></td><td>Výklad (HTML). Otevři <a href="theory/index.html">theory/index.html</a>.</td></tr>
+  <tr><td><code>src/NN_téma/cviceni.py</code></td><td>Tady píšeš ty.</td></tr>
+  <tr><td><code>src/NN_téma/reseni.py</code></td><td>Referenční řešení. Až na konec.</td></tr>
+  <tr><td><code>tests/exercises/</code></td><td>Testy tvých cvičení.</td></tr>
+  <tr><td><code>capstone_project/</code></td><td>Závěrečný projekt. Má vlastní <a href="capstone_project/guide/guide.html">průvodce</a>.</td></tr>
+  <tr><td><code>.github/workflows/</code></td><td>Automatické kontroly na GitHubu (CI).</td></tr>
+</table>
+
+<h2>Mapa celé cesty</h2>
+<pre><code>Datové typy → Python basics → Třídy → PySpark → Dědičnost → Časové zóny → Logging → Testy → CAPSTONE
+     │              │            │         │          │             │           │         │         │
+  základy        řemeslo      struktura   data     opakované      správný      vidět    jistota   vlastní
+                                                    použití        čas        co se děje          pipeline</code></pre>
+
+<div class="box tip">
+  <strong class="title">Připraven?</strong>
+  Otevři <a href="theory/00_datatypes.html">lekci 00</a>, přečti si první sekci a dopiš <code>classify_value</code>.
+  Brzy uvidíš první zelený test. Od toho okamžiku už to jde samo.
+</div>
+
+<footer class="next"><a href="theory/index.html">Přehled teorie →</a></footer>
+</main>
+</body>
+</html>

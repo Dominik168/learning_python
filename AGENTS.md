@@ -28,6 +28,7 @@ Přečti ho celý, než začneš učit.
 ```
 learning_python/
   AGENTS.md                 tento soubor
+  ZACNI_TADY.html           uvodni stranka pro uplneho zacatecnika (co kurz obsahuje, kde se to hodi, jak zacit)
   pyproject.toml            závislosti (pyspark, pytest, black, isort), konfigurace pytest/black/isort
   check_cviceni.py          tabulka postupu cvičení po lekcích (python check_cviceni.py [lekce] [-v])
   theory/                   HTML teorie (otevřít v prohlížeči; start: theory/index.html)
@@ -87,6 +88,18 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
 - **Cvičení:** `get_logger`, `create_stream_handler`, `configure_logger`, `RecordProcessor`, `log_execution`,
   `RunContextAdapter`, `get_run_logger`.
 
+### Lekce 07 — Psaní testů (`07_writing_tests`)
+- **Specialita:** student tentokrát **píše testy**, ne kód. Testovaný kód je hotový v `src/07_writing_tests/kod.py`
+  (`apply_discount`, `normalize_sku`, `Cart`, `read_prices`). Student doplňuje `tests/exercises/test_07_writing_tests.py`
+  (první test je vzor, ostatní mají `pytest.fail("TODO")`).
+- **Kontrola kvality testů:** `tests/exercises/test_07_writing_tests_detect_bugs.py` pustí studentovy testy proti 9
+  "mutantům" (`tests/_mutants.py`, kopie `kod.py` s jednou chybou); každý mutant musí nějaký test chytit. Bez zelených testů nad
+  správným kódem není kontrola platná.
+- **Referční řešení:** `tests/unit/test_07_writing_tests.py` (neukazovat předem); `tests/unit/test_07_mutants_are_catchable.py`
+  ověřuje, že referční testy chytí všechny mutanty.
+- **Cvičení:** 9 testů (parametrize, `pytest.raises`, fixture `cart`, `tmp_path`, kopie slovníku).
+- Do lekce 07 jít po lekcích 00-06 a před capstonem; vedle `theory/testing.html` (základy pytestu).
+
 ### Testování a CI (`theory/testing.html`)
 - pytest (assert, fixtures, parametrize, mark, tmp_path, monkeypatch, mock/patch, caplog, `raises`), TDD,
   unit vs integration, coverage, úvod do GitHub Actions.
@@ -105,7 +118,7 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
   `run_pipeline.py` (spouštěč) jsou hotové.
 - **Postup:** `guide/guide.html`, `README.md`. Cíl: z 9 failed na 12 passed. Spouštět z `capstone_project/`
   (`pip install -e ".[dev,spark]"`, `pytest tests/ -v`, `python check_progress.py`).
-- Do capstonu jít až po lekcích 02-06.
+- Do capstonu jít až po lekcích 02-07.
 - Mapování: 02 -> `SourceConfig`, 03 -> filter/union/groupBy, 04 -> loadery, 05 -> UTC, 06 -> logy.
 
 ## 5. Doporučený postup jedné lekce (algoritmus pro lektora)
@@ -167,6 +180,7 @@ black src tests ; isort src tests                # formátování
 | 04 | ne | 0/6 | |
 | 05 | ne | 0/8 | |
 | 06 | ne | 0/7 | |
+| 07 | ne | 1/10 (+0/9 mutantů) | |
 | Capstone | ne | 0/3 soubory | |
 
 Aktuální krok: prostředí nainstalované, začíná lekce 00 (`classify_value`).

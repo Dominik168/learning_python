@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>07 Psaní testů — learning_python</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="07_writing_tests.html" class="active">07 Psaní testů</a>
+  <a href="testing.html">Testování</a>
+  <a href="index.html#capstone">Capstone</a>
+</nav>
+<main>
+<h1>07 — Psaní testů</h1>
+<p class="subtitle">Cvičení: <code>tests/exercises/test_07_writing_tests.py</code> · kontrola chyb: <code>tests/exercises/test_07_writing_tests_detect_bugs.py</code> · testovaný kód: <code>src/07_writing_tests/kod.py</code></p>
+
+<h2>Jednoduše: o co tu jde</h2>
+<p>V lekcích 00 až 06 jsi psal <em>kód</em> a testy ti dodal někdo jiný. Tady se role otočí: dostaneš hotový kód
+a <strong>ty napíšeš testy</strong>. Test je malý program, který zavolá tvoji funkci s vymyšleným vstupem a zkontroluje,
+že vyšlo to, co čekáš. Když někdo kód později změní a pokazí, test spadne dřív, než se chyba dostane do produkce.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th></tr>
+  <tr><td>test</td><td>Funkce <code>test_...</code>, která volá kód a ověřuje výsledek. Jako kontrola kvality na konci výrobní linky.</td></tr>
+  <tr><td><code>assert</code></td><td>"Tvrdím, že tohle platí." Když neplatí, test spadne.</td></tr>
+  <tr><td>fixture</td><td>Připravená věc pro test (třeba prázdný košík). Pytest ji sám vytvoří a předá testu jako parametr.</td></tr>
+  <tr><td>parametrize</td><td>Jeden test, který se spustí víckrát s různými vstupy. Místo kopírování.</td></tr>
+  <tr><td>mutant</td><td>Kopie kódu s jednou záměrnou chybou. Dobrý test mutanta "zabije", tedy selže.</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Přečti sekce 1 až 4 a udělej první dva testy. Zbytek (fixtures, <code>tmp_path</code>) si nech na později.
+  Úplné základy pytestu jsou také v <a href="testing.html">Testování</a>, tahle lekce je cvičná.
+</div>
+
+<h2>1. Co je dobrý test</h2>
+<p>Test má tři části (říká se jim <em>Arrange – Act – Assert</em>):</p>
+<pre><code>def test_apply_discount_takes_percent_off(m):
+    price = Decimal("100.00")                 # 1) připrav vstup
+    result = m.apply_discount(price, 25)      # 2) zavolej testovaný kód
+    assert result == Decimal("75.00")         # 3) ověř výsledek</code></pre>
+<ul>
+  <li><strong>Jeden test = jedna myšlenka.</strong> Když test spadne, z jeho názvu má být poznat, co přestalo fungovat.</li>
+  <li><strong>Jméno říká, co se ověřuje:</strong> <code>test_cart_rejects_non_positive_qty</code> se čte jako věta.</li>
+  <li><strong>Test nezávisí na jiném testu</strong> ani na pořadí spouštění. Každý si připraví vlastní data.</li>
+  <li><strong>Testuj chování, ne implementaci.</strong> Zajímá tě, co funkce vrací, ne jak to uvnitř počítá.</li>
+</ul>
+
+<h2>2. Co testovat: tři druhy případů</h2>
+<table>
+  <tr><th>Druh</th><th>Příklad u <code>apply_discount</code></th></tr>
+  <tr><td><strong>Běžný případ</strong></td><td>25 % ze 100.00 je 75.00</td></tr>
+  <tr><td><strong>Hranice</strong> (tam se nejčastěji dělá chyba o jedničku)</td><td>0 % a 100 % jsou ještě platné, -1 a 101 už ne</td></tr>
+  <tr><td><strong>Chybný vstup</strong></td><td>procento mimo rozsah musí vyhodit <code>ValueError</code></td></tr>
+</table>
+<p>Specialita peněz: zaokrouhlení. <code>10.05</code> se slevou 50 % je <code>5.025</code> a pravidlo "půlka nahoru" dává
+<code>5.03</code>. Kdyby někdo změnil zaokrouhlování, jen test na tuhle konkrétní hodnotu to pozná.</p>
+
+<h2>3. Parametrizace: jeden test, víc vstupů</h2>
+<pre><code>@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("abc", "ABC"), ("  abc  ", "ABC"), ("a b", "A-B")],
+)
+def test_normalize_sku_cleans_input(m, raw, expected):
+    assert m.normalize_sku(raw) == expected</code></pre>
+<p>Pytest to spustí třikrát a každý řádek je vlastní test. Když spadne třetí, uvidíš přesně který vstup.</p>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Je to jako kontrolní seznam u pokladny: jedno pravidlo "zkontroluj účtenku" a vedle tabulka, kolika zákazníkům se
+  provede. Nepíšeš pravidlo znovu pro každého.
+</div>
+
+<h2>4. Očekávaná chyba: <code>pytest.raises</code></h2>
+<p>Někdy je správný výsledek <strong>výjimka</strong>. Test pak ověřuje, že se vyhodí:</p>
+<pre><code>def test_apply_discount_rejects_percent_out_of_range(m):
+    with pytest.raises(ValueError, match="percent"):
+        m.apply_discount(Decimal("10.00"), 101)</code></pre>
+<p>Pokud uvnitř <code>with</code> výjimka nevznikne, test <em>selže</em>. <code>match="percent"</code> navíc ověří, že zpráva
+obsahuje dané slovo, takže chytíš i záměnu za jinou chybu.</p>
+
+<h2>5. Fixtures: připravené věci</h2>
+<pre><code>@pytest.fixture
+def cart(m):
+    return m.Cart()          # každý test dostane NOVÝ prázdný košík
+
+def test_cart_total_of_empty_cart_is_zero(cart):   # jméno parametru = jméno fixture
+    assert cart.total() == Decimal("0.00")</code></pre>
+<p>Pytest podle jména parametru najde fixture a předá její výsledek. Díky tomu se testy navzájem neovlivňují (každý má
+čerstvý košík) a nemusíš opakovat přípravu.</p>
+
+<h2>6. Soubory na disku: <code>tmp_path</code></h2>
+<p>Test, který čte soubor, si ho vyrobí v dočasné složce. Pytest ji dá jako vestavěnou fixture <code>tmp_path</code> a po testu ji smaže.</p>
+<pre><code>def test_read_prices(m, tmp_path):
+    f = tmp_path / "prices.csv"
+    f.write_text("sku,price\nA,1.50\n", encoding="utf-8")
+    assert m.read_prices(f) == {"A": Decimal("1.50")}</code></pre>
+
+<h2>7. Test, který nic nehlídá, je horší než žádný</h2>
+<p><code>assert True</code> nebo test, který kód zavolá, ale nic neověří, projde vždycky. Dává falešný pocit jistoty. Jak poznat, že je
+test dobrý? <strong>Rozbij kód a podívej se, jestli test spadne.</strong> Říká se tomu <em>mutační testování</em>.</p>
+<p>V téhle lekci to děláme automaticky: soubor <code>test_07_writing_tests_detect_bugs.py</code> pustí tvoje testy
+proti 9 verzím <code>kod.py</code>, každé s jednou záměrnou chybou (například <code>percent &gt;= 100</code> místo
+<code>&gt; 100</code>, nebo vrácení vnitřního slovníku místo kopie). Za každého mutanta, kterého tvoje testy
+<em>nechytí</em>, dostaneš červený test s jeho názvem. Název ti napoví, co jsi netestoval.</p>
+<div class="box trap">
+  <strong class="title">Pozor</strong>
+  Mutanty se testují až poté, co tvoje testy prochází nad správným kódem. Jinak by "chytily" všechno, protože
+  by padaly samy od sebe.
+</div>
+
+<h2>Postup cvičení</h2>
+<ol>
+  <li>Přečti <code>src/07_writing_tests/kod.py</code>. Docstringy říkají, co má každá funkce dělat. Kód neměň.</li>
+  <li>Otevři <code>tests/exercises/test_07_writing_tests.py</code>. První test je hotový jako vzor.</li>
+  <li>U každého dalšího nahraď <code>pytest.fail("TODO...")</code> svým testem. Postupuj po jednom a spouštěj:
+  <pre><code>pytest tests/exercises/test_07_writing_tests.py -k apply_discount -v</code></pre></li>
+  <li>Až jsou všechny zelené, spusť kontrolu mutantů:
+  <pre><code>pytest tests/exercises/test_07_writing_tests_detect_bugs.py -v</code></pre></li>
+  <li>Každý červený řádek je chyba, kterou tvoje testy nechytily. Dopiš nebo zpřesni test a opakuj, dokud nejsou zelené všechny.</li>
+  <li>Referenční řešení jsou v <code>tests/unit/test_07_writing_tests.py</code>. Podívej se tam až na konci.</li>
+</ol>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>apply_discount</code> — běžný případ, hranice, zaokrouhlení, <code>parametrize</code>, <code>raises</code>.</li>
+  <li><code>normalize_sku</code> — <code>parametrize</code>, prázdný vstup.</li>
+  <li><code>Cart</code> — fixture, sčítání stejného zboží, prázdný košík, neplatný počet, kopie slovníku (mutabilita z lekce 00).</li>
+  <li><code>read_prices</code> — <code>tmp_path</code>, neplatné řádky se přeskočí.</li>
+</ul>
+
+<footer class="next"><a href="06_logging.html">← 06 Logging</a><a href="testing.html">Testování →</a></footer>
+</main>
+</body>
+</html>

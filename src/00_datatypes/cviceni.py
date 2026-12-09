@@ -43,22 +43,7 @@ def classify_value(value: object) -> str:
     # NAPOVEDA 1: isinstance(value, int) -- co vrati pro True? Zkus si to v REPL.
     # NAPOVEDA 2: na None se v Pythonu pta `value is None`, ne `value == None`.
     # NAPOVEDA 3: zalezi na PORADI if-u.
-    if value is None:
-        return "none"
-    if isinstance(value, bool):
-        return "bool"
-    if isinstance(value, int):
-        return "int"
-    if isinstance(value, float):
-        return "float"
-    if isinstance(value, str):
-        return "str"
-    if isinstance(value, list):
-        return "list"
-    if isinstance(value, dict):
-        return "dict"
-
-    return "other"
+    raise NotImplementedError("classify_value")
 
 
 def to_spark_type_name(value: object) -> str:
@@ -83,24 +68,7 @@ def to_spark_type_name(value: object) -> str:
     # NAPOVEDA 1: stejna zrada jako bool/int: isinstance(datetime.now(), date) == True.
     # NAPOVEDA 2: misto deseti if-u zkus seznam dvojic (python_typ, "spark_nazev") a for cyklus.
     # NAPOVEDA 3: kdyz nic nesedi -> raise TypeError(...).
-    if value is None:
-        return "void"
-    if isinstance(value, bool):
-        return "boolean"
-    if isinstance(value, int):
-        return "bigint"
-    if isinstance(value, float):
-        return "double"
-    if isinstance(value, str):
-        return "string"
-    if isinstance(value, Decimal):
-        return "decimal"
-    if isinstance(value, datetime):
-        return "timestamp"
-    if isinstance(value, date):
-        return "date"
-
-    raise TypeError(f"Cannot map type {type(value)} to Spark SQL type")
+    raise NotImplementedError("to_spark_type_name")
 
 
 def safe_to_decimal(value: str | None) -> Decimal | None:
@@ -129,13 +97,7 @@ def safe_to_decimal(value: str | None) -> Decimal | None:
     # NAPOVEDA 1: str.strip() a str.replace(",", ".").
     # NAPOVEDA 2: Decimal("abc") vyhodi decimal.InvalidOperation -> try/except.
     # NAPOVEDA 3: zaokrouhleni: Decimal(...).quantize(MONEY_QUANT, rounding=ROUND_HALF_UP).
-    if value is None:
-        return None
-    value = value.strip().replace(",", ".")
-    try:
-        return Decimal(value).quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
-    except InvalidOperation:
-        return None
+    raise NotImplementedError("safe_to_decimal")
 
 
 def sum_money(amounts: list[str]) -> Decimal:
@@ -156,12 +118,7 @@ def sum_money(amounts: list[str]) -> Decimal:
     ``0.1 + 0.2 == 0.30000000000000004`` ve floatu. ``Decimal("0.1") + Decimal("0.2") == Decimal("0.3")``.
     """
     # NAPOVEDA: znovupouzij safe_to_decimal. Zacni od Decimal("0"), ne od 0.0.
-    total = Decimal("0")
-    for amount in amounts:
-        dec = safe_to_decimal(amount)
-        if dec is not None:
-            total += dec
-    return total.quantize(MONEY_QUANT, rounding=ROUND_HALF_UP)
+    raise NotImplementedError("sum_money")
 
 
 def append_item(item: str, bucket: list[str] | None = None) -> list[str]:
@@ -185,14 +142,7 @@ def append_item(item: str, bucket: list[str] | None = None) -> list[str]:
     JEDNOU pri definici funkce a sdili se mezi vsemi volanimi.
     """
     # NAPOVEDA: novy seznam vytvor UVNITR funkce, jen kdyz bucket is None.
-    if not isinstance(item, str):
-        raise TypeError(f"item must be str, got {type(item).__name__}")
-    if bucket is not None and not isinstance(bucket, list):
-        raise TypeError(f"bucket must be list or None, got {type(bucket).__name__}")
-    if bucket is None:
-        bucket = []
-    bucket.append(item)
-    return bucket
+    raise NotImplementedError("append_item")
 
 
 def dedupe_preserve_order(items: list[str]) -> list[str]:
@@ -261,6 +211,3 @@ def merge_configs(base: dict[str, Any], override: dict[str, Any]) -> dict[str, A
     # NAPOVEDA 1: dict(base) je MELKA kopie -- vnorene dicty zustanou sdilene. copy.deepcopy?
     # NAPOVEDA 2: kdyz jsou obe hodnoty pod stejnym klicem dict -> zavolej merge_configs rekurzivne.
     raise NotImplementedError("merge_configs")
-
-
-print(append_item(21212))

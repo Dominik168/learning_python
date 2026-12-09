@@ -16,14 +16,3 @@ from tests.unit.test_00_datatypes import *  # noqa: F401,F403
 @pytest.fixture(scope="module")
 def m() -> ModuleType:
     return load_module("00_datatypes", "cviceni")
-
-
-def test_append_item_rejects_non_str_item(m: ModuleType) -> None:
-    with pytest.raises(TypeError, match="item must be str"):
-        m.append_item(222)
-
-
-@pytest.mark.parametrize("bucket", ["abc", 0, {"a": 1}, ("x",)])
-def test_append_item_rejects_non_list_bucket(m: ModuleType, bucket: object) -> None:
-    with pytest.raises(TypeError, match="bucket must be list or None"):
-        m.append_item("a", bucket)

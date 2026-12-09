@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>02b Základy Sparku — learning_python</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="02b_spark_basics.html" class="active">02b Základy Sparku</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="07_writing_tests.html">07 Psaní testů</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>02b — Základy Sparku (pro úplné začátečníky)</h1>
+<p class="subtitle">Cvičení: <code>src/02b_spark_basics/cviceni.py</code> · testy: <code>pytest tests/exercises/test_02b_spark_basics.py -v</code> · hřiště: <code>python src/02b_spark_basics/hriste.py</code></p>
+
+<h2>Jednoduše: o co tu jde</h2>
+<p>Spark je nástroj na práci s <strong>velkými tabulkami</strong>. Představ si Excel, který zvládne miliardy řádků, protože práci
+rozdělí mezi víc počítačů. Naučíš se s ním mluvit: načíst tabulku, vyfiltrovat řádky, spočítat nový sloupec, seskupit
+a spojit dvě tabulky. A to <strong>bez předchozích znalostí Sparku</strong>. Stačí, že znáš lekce 00 a 01 a že víš, co je
+tabulka (řádky a sloupce).</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th></tr>
+  <tr><td>Spark</td><td>Motor, který umí zpracovat obrovské tabulky tak, že práci rozdělí na kousky.</td></tr>
+  <tr><td>PySpark</td><td>Spark ovládaný z Pythonu. Píšeš Python, počítá Spark.</td></tr>
+  <tr><td>SparkSession</td><td>"Vstupní dveře" do Sparku. Přes ně se tabulky načítají a vytváří.</td></tr>
+  <tr><td>DataFrame</td><td>Tabulka v paměti Sparku: sloupce s názvy a typy, řádky s daty.</td></tr>
+  <tr><td>transformace</td><td>Recept: "vyfiltruj tyhle řádky". Jen se zapíše, nic se nepočítá.</td></tr>
+  <tr><td>akce</td><td>Skutečné vaření: "spočítej a ukaž výsledek". Teprve teď Spark pracuje.</td></tr>
+  <tr><td>NULL</td><td>Chybějící hodnota. Python ji zná jako <code>None</code>.</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Přečti sekce 1 až 5 a vyzkoušej <code>hriste.py</code>. Zbytek čti, až budeš dělat cvičení. Funkce ve cvičení jsou malé
+  a každá zkouší jednu věc z téhle stránky.
+</div>
+
+<h2>1. Proč Spark a ne obyčejný Python?</h2>
+<p>V Pythonu (nebo Excelu) se data načtou do paměti jednoho počítače. Když je jich moc, počítač dojde dech. Spark:</p>
+<ul>
+  <li><strong>rozdělí tabulku na části</strong> (partitions) a každou zpracuje zvlášť, klidně na desítkách počítačů zároveň,</li>
+  <li><strong>sám si naplánuje, jak práci udělat nejrychleji</strong> (nemusíš se starat o detaily),</li>
+  <li>se píše <strong>skoro jako SQL</strong>. Pokud ho znáš, budeš se cítit doma.</li>
+</ul>
+<p>V kurzu běží Spark <strong>jen na tvém počítači</strong> (tzv. <em>local mode</em>). Je to ideální na učení i testování.
+Stejný kód pak funguje i na velkém clusteru (třeba v Databricks).</p>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Je to jako stěhování. Sám to zvládneš s jedním autem (obyčejný Python). Spark je stěhovací firma: rozdělí věci mezi
+  pět dodávek a stěhuje se najednou. Pro dvě krabice je to zbytečné, pro celý dům nepostradatelné.
+</div>
+
+<h2>2. SparkSession: vstupní dveře</h2>
+<pre><code>from pyspark.sql import SparkSession
+
+spark = SparkSession.builder.master("local[1]").appName("hriste").getOrCreate()</code></pre>
+<ul>
+  <li><code>master("local[1]")</code> — běž lokálně a použij jedno vlákno.</li>
+  <li><code>appName(...)</code> — jméno aplikace, jen pro přehled.</li>
+  <li><code>getOrCreate()</code> — vezmi existující session, nebo vytvoř novou. Na Databricks už <code>spark</code> existuje hotová.</li>
+</ul>
+<p>Při prvním spuštění Spark vypíše spoustu varování (<code>winutils.exe</code>, <code>native-hadoop</code>, <code>incubator modules</code>).
+Na Windows je to <strong>normální</strong> a dá se ignorovat. Důležité je, aby po nich přišel tvůj výstup.</p>
+<div class="box trap">
+  <strong class="title">Pozor na Javu</strong>
+  Spark běží na Javě, takže ji musíš mít nainstalovanou (verze 17 nebo 21). Ověříš to příkazem <code>java -version</code>.
+</div>
+
+<h2>3. DataFrame: tabulka se schématem</h2>
+<p>DataFrame je tabulka. Každý sloupec má <strong>název</strong> a <strong>typ</strong> (tomu se říká <em>schéma</em>).
+Soubor <code>hriste.py</code> vyrobí malou tabulku prodejů. Spusť ho:</p>
+<pre><code>python src/02b_spark_basics/hriste.py</code></pre>
+<pre class="output">+--------+-----+-------+----+----------+---------+
+|order_id|store|product| qty|unit_price|   status|
++--------+-----+-------+----+----------+---------+
+|      o1|  PRG| Coffee|   2|      3.50|     paid|
+|      o2|  PRG|    Tea|   1|      2.00|cancelled|
+|      o3|  BRN| Coffee|NULL|      3.50|     paid|
+|      o4|  BRN|   Cake|   4|     30.00|     paid|
++--------+-----+-------+----+----------+---------+</code></pre>
+<p>Tohle je výstup metody <code>.show()</code> — nejužitečnější pomůcka ve Sparku. A tady je schéma (<code>.printSchema()</code>):</p>
+<pre class="output">root
+ |-- order_id: string (nullable = true)
+ |-- store: string (nullable = true)
+ |-- product: string (nullable = true)
+ |-- qty: integer (nullable = true)
+ |-- unit_price: decimal(10,2) (nullable = true)
+ |-- status: string (nullable = true)</code></pre>
+<table>
+  <tr><th>Spark typ</th><th>Co to je</th><th>Python protějšek (lekce 00)</th></tr>
+  <tr><td><code>string</code></td><td>text</td><td><code>str</code></td></tr>
+  <tr><td><code>integer</code>, <code>bigint</code></td><td>celé číslo</td><td><code>int</code></td></tr>
+  <tr><td><code>double</code></td><td>desetinné číslo (nepřesné)</td><td><code>float</code></td></tr>
+  <tr><td><code>decimal(10,2)</code></td><td>přesné číslo, 10 číslic, 2 za čárkou. <strong>Pro peníze.</strong></td><td><code>Decimal</code></td></tr>
+  <tr><td><code>boolean</code></td><td>ano/ne</td><td><code>bool</code></td></tr>
+  <tr><td><code>date</code>, <code>timestamp</code></td><td>datum, datum s časem</td><td><code>date</code>, <code>datetime</code></td></tr>
+</table>
+<p>Všimni si, že <strong>NULL</strong> v tabulce je tam, kde chybí množství (<code>qty</code>) u objednávky <code>o3</code>.
+Pracovat s chybějícími hodnotami je ve Sparku denní chleba.</p>
+
+<h2>4. Nejdůležitější pravidlo: DataFrame se nemění</h2>
+<p>Žádná operace nezmění původní tabulku. Každá vrátí <strong>novou</strong> tabulku a ty si ji musíš uložit do proměnné:</p>
+<pre class="bad"><code>sales.filter(sales.status == "paid")      # výsledek zahozen, sales je pořád stejné
+sales.show()                              # pořád všechny 4 řádky</code></pre>
+<pre class="good"><code>paid = sales.filter(sales.status == "paid")   # nová tabulka v proměnné paid
+paid.show()                                    # jen zaplacené</code></pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Je to jako kopírka: originál zůstane v šuplíku, ty dostaneš kopii. Zmenšovat si můžeš kolik chceš a originál je v bezpečí.
+  Z lekce 00 to znáš: neměnné (immutable) věci se při "změně" nahradí novou.
+</div>
+
+<h2>5. Lenost: transformace a akce</h2>
+<p>Spark je <strong>líný</strong>. Když napíšeš <code>filter</code>, <code>select</code> nebo <code>withColumn</code>, nic se nespočítá.
+Spark si jen zapíše plán. Teprve když zavoláš <strong>akci</strong>, vykoná celý plán najednou.</p>
+<table>
+  <tr><th>Transformace (jen plán, rychlé)</th><th>Akce (spustí výpočet)</th></tr>
+  <tr><td><code>filter</code>, <code>select</code>, <code>withColumn</code>, <code>groupBy</code>, <code>join</code>, <code>orderBy</code>, <code>limit</code></td>
+      <td><code>show()</code>, <code>count()</code>, <code>collect()</code>, <code>first()</code>, zápis do souboru</td></tr>
+</table>
+<pre><code>paid = sales.filter(sales.status == "paid")   # okamžitě, nic se nepočítalo
+print(paid.count())                             # AKCE: teď se počítá a vypíše 3</code></pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Je to jako objednávka v restauraci. Řekneš číšníkovi "polévku, řízek, zákusek" (transformace) a kuchyně pořád
+  nevaří. Až když řekneš "a zaplatím" (akce), spustí se všechno najednou. Díky tomu může kuchyně práci ušetřit:
+  třeba nemusí dělat zákusek, který jsi nakonec zrušil.
+</div>
+<p>Praktický důsledek: chyba v transformaci se často ukáže <strong>až při akci</strong>, ne na řádku, kde jsi ji napsal.</p>
+
+<h2>6. Základní operace (to budeš dělat ve cvičení)</h2>
+<p>Na začátku souboru: <code>from pyspark.sql import functions as F</code>. <code>F.col("qty")</code> znamená "sloupec jménem qty".</p>
+
+<h3>filter: vyber řádky</h3>
+<pre><code>paid = sales.filter(F.col("status") == "paid")
+paid.select("order_id", "product").show()</code></pre>
+<pre class="output">+--------+-------+
+|order_id|product|
++--------+-------+
+|      o1| Coffee|
+|      o3| Coffee|
+|      o4|   Cake|
++--------+-------+</code></pre>
+
+<h3>select a alias: vyber a přejmenuj sloupce</h3>
+<pre><code>sales.select("order_id", F.col("store").alias("shop"))</code></pre>
+<p>Výsledek má sloupce <code>order_id</code> a <code>shop</code>.</p>
+
+<h3>withColumn: přidej nebo přepiš sloupec</h3>
+<pre><code>with_total = sales.withColumn("total", F.col("qty") * F.col("unit_price"))
+with_total.show()</code></pre>
+<pre class="output">+--------+-----+-------+----+----------+---------+------+
+|order_id|store|product| qty|unit_price|   status| total|
++--------+-----+-------+----+----------+---------+------+
+|      o1|  PRG| Coffee|   2|      3.50|     paid|  7.00|
+|      o2|  PRG|    Tea|   1|      2.00|cancelled|  2.00|
+|      o3|  BRN| Coffee|NULL|      3.50|     paid|  NULL|
+|      o4|  BRN|   Cake|   4|     30.00|     paid|120.00|
++--------+-----+-------+----+----------+---------+------+</code></pre>
+<p>Všimni si, že <strong>NULL krát cokoli je NULL</strong>. U <code>o3</code> chybí množství, tak nevíš ani cenu celkem.</p>
+
+<h3>when / otherwise: if/else pro sloupec</h3>
+<pre><code>F.when(F.col("total") &gt;= 100, "big").otherwise("small")</code></pre>
+<p>Pro každý řádek vyhodnotí podmínku. Splněná = <code>"big"</code>, jinak <code>"small"</code>. Používá se uvnitř <code>withColumn</code>.</p>
+
+<h3>NULL: s chybějícími hodnotami opatrně</h3>
+<ul>
+  <li><code>F.col("qty").isNull()</code> — "je to NULL?" Porovnání <code>== None</code> ve Sparku <strong>nefunguje</strong>.</li>
+  <li><code>df.fillna({"qty": 1})</code> — nahraď NULL ve sloupci <code>qty</code> jedničkou.</li>
+  <li>Porovnání s NULL dá NULL (ne <code>True</code>), takže řádek s NULL v podmínce <code>filter</code> vypadne.
+  Ve <code>when</code> spadne do <code>otherwise</code>.</li>
+</ul>
+
+<h3>groupBy a agg: seskup a spočítej</h3>
+<pre><code>revenue = (
+    with_total.groupBy("store")
+    .agg(F.sum("total").alias("revenue"))
+    .orderBy("store")
+)
+revenue.show()</code></pre>
+<pre class="output">+-----+-------+
+|store|revenue|
++-----+-------+
+|  BRN| 120.00|
+|  PRG|   9.00|
++-----+-------+</code></pre>
+<p>Brno: součet ignoruje NULL, zbývá 120.00. Praha: 7.00 + 2.00. Další agregace: <code>F.count</code>, <code>F.avg</code>, <code>F.min</code>, <code>F.max</code>.
+Řazení sestupně: <code>.orderBy(F.col("revenue").desc())</code>, omezení počtu: <code>.limit(n)</code>.</p>
+
+<h3>join: spoj dvě tabulky</h3>
+<pre><code>sales.join(stores, on="store", how="left")</code></pre>
+<p><code>how="left"</code> zachová všechny řádky z levé tabulky, i když k nim v pravé nic nesedí (doplní NULL). Je to totéž jako <code>LEFT JOIN</code> v SQL.</p>
+
+<h3>SQL: stejná věc jinak</h3>
+<pre><code>with_total.createOrReplaceTempView("sales")
+spark.sql("SELECT store, SUM(total) AS revenue FROM sales GROUP BY store")</code></pre>
+<p>Z DataFrame se udělá dočasná "tabulka" s názvem. Pak do ní můžeš psát obyčejné SQL. Obě cesty vedou ke stejnému výsledku,
+používej tu, která se ti čte lépe.</p>
+
+<h2>7. Čtení a zápis souborů</h2>
+<pre><code>df = spark.read.option("header", "true").csv("data/store_prague.csv")   # načti CSV
+df.write.mode("overwrite").parquet("out/sales")                          # ulož jako parquet</code></pre>
+<p><strong>Parquet</strong> je sloupcový formát, ve kterém se ve Sparku ukládají velká data: je malý a rychlý. CSV se hodí na vstup.
+Ve cvičení soubory nečteš, v lekci 03 a v capstonu už ano.</p>
+
+<h2>8. Nejčastější chyby začátečníků</h2>
+<table>
+  <tr><th>Chyba</th><th>Co se stane</th><th>Oprava</th></tr>
+  <tr><td>Zapomenu přiřadit výsledek (<code>df.filter(...)</code> bez <code>x = </code>)</td><td>Nic se nezměnilo</td><td>Ulož do proměnné (sekce 4)</td></tr>
+  <tr><td><code>if df.a &gt; 1 and df.b &lt; 5</code></td><td><code>ValueError: Cannot convert column into bool</code></td><td>Spojuj přes <code>&amp;</code>, <code>|</code>, <code>~</code> a každou podmínku dej do závorek: <code>(df.a &gt; 1) &amp; (df.b &lt; 5)</code></td></tr>
+  <tr><td><code>== None</code> místo <code>.isNull()</code></td><td>Nikdy nic nenajde</td><td><code>F.col("x").isNull()</code></td></tr>
+  <tr><td><code>collect()</code> na velké tabulce</td><td>Všechna data se nahrají do paměti jednoho počítače a program spadne</td><td>Používej <code>show()</code>, <code>limit(n)</code> nebo agregaci</td></tr>
+  <tr><td>Překlep v názvu sloupce</td><td><code>AnalysisException: cannot resolve ...</code></td><td>Zkontroluj <code>df.columns</code> a <code>df.printSchema()</code></td></tr>
+  <tr><td>Počítání peněz v <code>double</code></td><td>Zaokrouhlovací chyby</td><td>Používej <code>decimal(p,s)</code></td></tr>
+</table>
+
+<h2>Postup cvičení</h2>
+<ol>
+  <li>Spusť <code>python src/02b_spark_basics/hriste.py</code> a prohlédni si výstupy. Zkus si v něm změnit filtr nebo přidat <code>.show()</code>.</li>
+  <li>Otevři <code>src/02b_spark_basics/cviceni.py</code>. Každá funkce má docstring a nápovědy.</li>
+  <li>Dopiš jednu funkci a spusť jen její testy, třeba:
+  <pre><code>pytest tests/exercises/test_02b_spark_basics.py -k paid_orders -v</code></pre></li>
+  <li>Spark test se spouští pomaleji (při prvním musí nastartovat). To je normální.</li>
+  <li>Až budou všechny funkce zelené, pokračuj lekcí <a href="03_pyspark_transformations.html">03</a>, kde z těchto kroků složíš celou pipeline.</li>
+</ol>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>paid_orders</code> — <code>filter</code> a podmínka na sloupec.</li>
+  <li><code>with_total</code> — <code>withColumn</code>, násobení sloupců, NULL.</li>
+  <li><code>select_and_rename</code> — <code>select</code> a <code>alias</code>.</li>
+  <li><code>fill_missing_qty</code> — <code>fillna</code> nebo <code>coalesce</code>.</li>
+  <li><code>count_nulls</code> — <code>isNull</code>, <code>filter</code> a akce <code>count</code>.</li>
+  <li><code>size_label</code> — <code>when</code> / <code>otherwise</code>.</li>
+  <li><code>top_products</code> — <code>groupBy</code>, <code>agg</code>, <code>orderBy</code>, <code>limit</code>.</li>
+  <li><code>add_store_names</code> — <code>join</code> typu left.</li>
+  <li><code>revenue_by_store_sql</code> — dočasný pohled a <code>spark.sql</code>.</li>
+</ul>
+
+<footer class="next"><a href="02_classes_dataclasses.html">← 02 Třídy &amp; dataclassy</a><a href="03_pyspark_transformations.html">03 PySpark transformace →</a></footer>
+</main>
+</body>
+</html>

@@ -64,6 +64,16 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
   `@dataclass` (`field(default_factory)`, `__post_init__`, `frozen`, `replace`), atribut třídy vs instance.
 - **Cvičení:** `TableName`, `ColumnSpec`, `SourceConfig`.
 
+### Lekce 02b — Základy Sparku (`02b_spark_basics`)
+- **Pro koho:** student, který Spark vůbec nezná (přátelkyně učitele). Jde po lekcích 00-02 a před lekcí 03.
+- **Témata:** co je Spark, SparkSession, DataFrame a schéma, neměnnost, lenost (transformace vs akce), `filter`, `select`/`alias`,
+  `withColumn`, `when`/`otherwise`, NULL (`isNull`, `fillna`), `groupBy`/`agg`, `join`, SQL přes `createOrReplaceTempView`, čtení/zápis CSV a parquet.
+- **Hřiště:** `python src/02b_spark_basics/hriste.py` (lokální Spark, malá tabulka prodejů; `python -i` nechá session otevřenou).
+  Na Windows se na začátku vypíše hodně varování (winutils, native-hadoop), jsou normální. Vyžaduje Javu 17 nebo 21.
+- **Cvičení:** `paid_orders`, `with_total`, `select_and_rename`, `fill_missing_qty`, `count_nulls`, `size_label`, `top_products`,
+  `add_store_names`, `revenue_by_store_sql`. Testy používají fixture `make_df` (lokální Spark, pomalejší start).
+- Lektor: vysvětluj s přirovnáními (Spark = stěhovací firma, lenost = objednávka v restauraci) a nepředpokládej žádné znalosti SQL.
+
 ### Lekce 03 — PySpark transformace (`03_pyspark_transformations`)
 - **Témata:** transformace jako třídy a čisté funkce `DataFrame -> DataFrame`, injekce SparkSession,
   `Protocol`, `TYPE_CHECKING`, lazy evaluation, `Column` výrazy (`&`, `|`, `~`), NULL, `cast`.
@@ -176,6 +186,7 @@ black src tests ; isort src tests                # formátování
 | 00 | ne | 0/8 | |
 | 01 | ne | 0/9 | |
 | 02 | ne | 0/3 | |
+| 02b | ne | 0/9 | |
 | 03 | ne | 0/7 | |
 | 04 | ne | 0/6 | |
 | 05 | ne | 0/8 | |

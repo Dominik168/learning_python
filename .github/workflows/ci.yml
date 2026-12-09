@@ -6,7 +6,8 @@ on:
   pull_request:
 
 jobs:
-  test:
+  # Brana: referencni reseni + formatovani musi byt zelene.
+  reference:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,5 +22,77 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: black --check src tests
       - run: isort --check src tests
-      # Jen referencni testy; cviceni (tests/exercises) schvalne nejsou v CI.
       - run: pytest
+
+  # Informativni: kolik cviceni po lekcich prochazi (nikdy nezhodi workflow).
+  exercises-progress:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[dev]"
+      - name: Souhrn cviceni
+        run: |
+          {
+            echo '### Cviceni po lekcich'
+            echo '```'
+            python check_cviceni.py || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Informativni: capstone je zadani bez reseni, dokud ho nedopisete. Az bude hotovy, odstran continue-on-error.
+  capstone:
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: capstone_project
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: capstone
+          POSTGRES_PASSWORD: capstone
+          POSTGRES_DB: capstone
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U capstone"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PYTHONIOENCODING: utf-8
+      PG_HOST: localhost
+      PG_DATABASE: capstone
+      PG_USER: capstone
+      PG_PASSWORD: capstone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[dev,spark]"
+      - name: Souhrn capstonu
+        run: |
+          {
+            echo '### Capstone'
+            echo '```'
+            python check_progress.py || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+      - run: pytest tests/ -q

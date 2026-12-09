@@ -100,7 +100,9 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
   `amount` (WARNING log), převést na UTC, zvalidovat sloupce, spojit zdroje, přidat `ingested_at`, spočítat
   `total_amount` a `num_transactions` za produkt.
 - **Soubory k implementaci (v tomto pořadí):** `loaders/base_loader.py` (ABC, Template Method) ->
-  `loaders/csv_loader.py` -> `pipeline.py`. `config.py` (`SourceConfig`) je hotový.
+  `loaders/csv_loader.py` -> `pipeline.py` -> `sink.py` (zápis/čtení PostgreSQL přes Spark JDBC; testy
+  `tests/test_sink.py` se bez `PG_*` proměnných přeskočí). `config.py` (`SourceConfig`, `JdbcConfig`) a
+  `run_pipeline.py` (spouštěč) jsou hotové.
 - **Postup:** `guide/guide.html`, `README.md`. Cíl: z 9 failed na 12 passed. Spouštět z `capstone_project/`
   (`pip install -e ".[dev,spark]"`, `pytest tests/ -v`, `python check_progress.py`).
 - Do capstonu jít až po lekcích 02-06.
@@ -140,13 +142,19 @@ black src tests ; isort src tests                # formátování
 
 ## 8. CI (GitHub Actions)
 
-- Workflow `.github/workflows/ci.yml`: spouští se na push do `main` a na pull requesty.
-- Kroky: checkout -> Python 3.12 -> Java 17 -> `pip install -e ".[dev]"` -> `black --check` -> `isort --check` -> `pytest`.
-- Cvičení (`tests/exercises`) v CI **nejsou** schválně; CI hlídá jen referenční řešení a formátování.
+- Workflow `.github/workflows/ci.yml`, spouští se na push do `main` a na pull requesty. Joby:
+  - `reference` (brána): Python 3.12 + Java 17, `black --check`, `isort --check`, `pytest` nad referenčním řešením.
+  - `exercises-progress` (informativní, `continue-on-error`): zapíše `check_cviceni.py` do Job Summary.
+  - `capstone` (informativní, `continue-on-error`): testy capstonu s Postgres service containerem (`PG_*` env) a
+    souhrn `check_progress.py`. Až bude capstone hotový, odstranit `continue-on-error`.
+- Workflow `.github/workflows/scheduled-pipeline.yml`: cron (denně 05:00 UTC) + ruční spuštění; běží jen když je
+  repo proměnná `ENABLE_SCHEDULED_PIPELINE=true` (nebo ručně); spustí `capstone_project/run_pipeline.py` proti
+  Postgres service containerem.
+- Vysvětli studentovi, kde výsledky najde: záložka Actions -> běh -> Summary.
+- Cvičení (`tests/exercises`) v CI testy nejsou schválně; jen se zobrazí jejich progress.
 - Remote: `github.com/Dominik168/learning_python` (privátní). Výsledek běhu: záložka Actions nebo `gh run list` /
   `gh run watch`.
 - Pokud CI padá na formátování: `black src tests ; isort src tests` a commitnout.
-- Capstone zatím do CI zapojený není.
 
 ## 9. Stav studenta (aktualizuj průběžně)
 

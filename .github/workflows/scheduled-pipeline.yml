@@ -1,0 +1,46 @@
+name: Scheduled pipeline
+
+# Zapne se az po dokonceni capstonu: Settings -> Secrets and variables -> Actions -> Variables ->
+# ENABLE_SCHEDULED_PIPELINE = true. Rucne jde spustit kdykoli (Actions -> Run workflow).
+on:
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch:
+
+jobs:
+  run-pipeline:
+    if: github.event_name == 'workflow_dispatch' || vars.ENABLE_SCHEDULED_PIPELINE == 'true'
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: capstone_project
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: capstone
+          POSTGRES_PASSWORD: capstone
+          POSTGRES_DB: capstone
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U capstone"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PG_HOST: localhost
+      PG_DATABASE: capstone
+      PG_USER: capstone
+      PG_PASSWORD: capstone
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[spark]"
+      - run: python run_pipeline.py

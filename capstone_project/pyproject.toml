@@ -12,6 +12,7 @@ spark = ["pyspark>=3.5,<4.0"]
 testpaths = ["tests"]
 python_files = ["test_*.py"]
 addopts = "-v"
+markers = ["postgres: test potřebuje běžící PostgreSQL (proměnné PG_HOST, PG_DATABASE, PG_USER, PG_PASSWORD); bez nich se přeskočí"]
 
 [tool.black]
 line-length = 120

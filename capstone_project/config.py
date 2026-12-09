@@ -9,6 +9,7 @@ a `pipeline.py` — tam je práce, co musíš odvést sám/sama.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
 
 
@@ -34,3 +35,43 @@ class SourceConfig:
     path: str
     timezone: str
     expected_columns: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class JdbcConfig:
+    """Připojení k PostgreSQL (HOTOVO). Heslo se nevypisuje do `repr`.
+
+    Parameters
+    ----------
+    host, database, user, password : str
+        Údaje o připojení.
+    port : int
+        Port databáze (výchozí 5432).
+    sslmode : str | None
+        Např. "require" pro cloudové databáze (Neon, Supabase); lokálně nech `None`.
+    """
+
+    host: str
+    database: str
+    user: str
+    password: str = field(repr=False)
+    port: int = 5432
+    sslmode: str | None = None
+
+    @property
+    def url(self) -> str:
+        """JDBC URL pro Spark."""
+        base = f"jdbc:postgresql://{self.host}:{self.port}/{self.database}"
+        return f"{base}?sslmode={self.sslmode}" if self.sslmode else base
+
+    @classmethod
+    def from_env(cls) -> "JdbcConfig":
+        """Načte konfiguraci z proměnných prostředí PG_HOST, PG_DATABASE, PG_USER, PG_PASSWORD (+ PG_PORT, PG_SSLMODE)."""
+        return cls(
+            host=os.environ["PG_HOST"],
+            database=os.environ["PG_DATABASE"],
+            user=os.environ["PG_USER"],
+            password=os.environ["PG_PASSWORD"],
+            port=int(os.getenv("PG_PORT", "5432")),
+            sslmode=os.getenv("PG_SSLMODE") or None,
+        )

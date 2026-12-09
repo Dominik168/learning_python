@@ -66,6 +66,33 @@ vrať se do `learning_python/theory`:
 - **Logging, `logger.warning`** → `06_logging`
 - **`@dataclass`, mutable default past** → `00_datatypes`, `01_python_basics`
 
+## Databáze (PostgreSQL) — 4. krok
+
+Po `pipeline.py` přibývá `sink.py` (`write_table`, `read_table`): výsledek pipeline se uloží do externí
+PostgreSQL přes Spark JDBC. `config.py` obsahuje hotový `JdbcConfig`, `run_pipeline.py` je hotový spouštěc
+(`python run_pipeline.py`) a testy jsou v `tests/test_sink.py` (označené `postgres`).
+
+Testy se bez databáze **přeskočí**. Databázi pro lokální práci můžeš mít třemi způsoby:
+
+- **Zdarma v cloudu** (Neon, Supabase) — nejjednodušší, když nemáš Docker; nastav `PG_SSLMODE=require`.
+- **Docker:** `docker run -e POSTGRES_PASSWORD=capstone -e POSTGRES_USER=capstone -e POSTGRES_DB=capstone -p 5432:5432 postgres:16`
+- **Lokální instalace** PostgreSQL.
+
+Pak nastav proměnné (PowerShell) a spusť testy:
+
+```powershell
+$env:PG_HOST="localhost"; $env:PG_DATABASE="capstone"; $env:PG_USER="capstone"; $env:PG_PASSWORD="capstone"
+pytest tests/test_sink.py -v
+```
+
+Spark si JDBC driver stáhne při prvním startu (potřebuje internet).
+
+## GitHub Actions
+
+V kořeni repa jsou workflow v `.github/workflows/`: `ci.yml` spouští testy capstonu s Postgres service containerem
+(informativní, dokud není hotový) a `scheduled-pipeline.yml` spouští `run_pipeline.py` podle rozvrhu — zapneš ho
+proměnnou repa `ENABLE_SCHEDULED_PIPELINE=true`, až capstone dokončíš.
+
 ## Co dělat, když testy padají na neočekávané chybě
 
 1. Přečti si CELOU chybovou hlášku, ne jen poslední řádek — pytest

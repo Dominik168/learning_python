@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>00 Datové typy — learning_vigre</title>
+<title>00 Datové typy — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,9 +22,67 @@
 <h1>00 — Datové typy</h1>
 <p class="subtitle">Cvičení: <code>src/00_datatypes/cviceni.py</code> · testy: <code>pytest tests/exercises/test_00_datatypes.py -v</code></p>
 
+<h2>Jednoduše: o co tu jde</h2>
+<p>Každá informace v počítači má svůj <strong>typ</strong>: číslo, text, ano/ne, datum. V této lekci se naučíš, jaké typy
+Python má, jak se liší od typů ve Sparku a proč se s penězi nepočítá obyčejným desetinným číslem. Naučíš se také, co se stane,
+když jednu hodnotu pojmenuješ dvěma jmény a pak ji změníš. Data engineer to potřebuje, protože většina chyb v datových
+skriptech vzniká tím, že se s hodnotou zachází jako s jiným typem, než ve skutečnosti je. Jedna chyba v zaokrouhlení nebo
+v porovnání s <code>None</code> pak ve výsledku zkreslí celé sestavy.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th><th>Přirovnání</th></tr>
+  <tr><td>proměnná</td><td>jméno, pod kterým si pamatuješ hodnotu</td><td>štítek na krabici</td></tr>
+  <tr><td>typ</td><td>druh hodnoty (číslo, text, ...)</td><td>druh zboží: pečivo se nedává do mrazáku</td></tr>
+  <tr><td><code>int</code> / <code>float</code></td><td>celé číslo / číslo s desetinnou čárkou</td><td>počet kusů / naměřená váha</td></tr>
+  <tr><td><code>Decimal</code></td><td>přesné desetinné číslo pro peníze</td><td>účtenka na haléř přesně</td></tr>
+  <tr><td><code>None</code></td><td>„žádná hodnota“</td><td>prázdné políčko ve formuláři</td></tr>
+  <tr><td>mutable (měnitelný)</td><td>objekt, který jde změnit na místě</td><td>tabule, na kterou se dá psát</td></tr>
+  <tr><td>immutable (neměnný)</td><td>objekt, který se změnit nedá, vznikne nový</td><td>vytištěný papír: změna = tisk nového</td></tr>
+  <tr><td>reference</td><td>odkaz na objekt, ne kopie</td><td>odkaz na sdílený dokument</td></tr>
+  <tr><td>type hint</td><td>poznámka, jaký typ funkce čeká</td><td>popisek na zásuvce, co se do ní dává</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Nejdřív si přečti sekce 1 (typy), 2 (peníze) a 5 (past s <code>[]</code>). Sekci 4 (mutabilita) čti pomalu a vyzkoušej si
+  příklady ručně, je nejdůležitější. Na první čtení můžeš přeskočit podsekci o zaokrouhlování <code>ROUND_HALF_UP</code>,
+  podsekci o truthiness a sekci 7 (NumPy docstring). Vrátíš se k nim, až budeš psát vlastní funkce.
+</div>
+
 <h2>1. Základní typy a jejich Spark protějšky</h2>
 <p>Ve Sparku máš typ <em>sloupce</em> (<code>StructField("amount", DecimalType(12,2))</code>). V Pythonu má typ každá
 <em>hodnota</em> a proměnná ho jen „drží“ — proměnná sama typ nemá.</p>
+
+<h3>Dynamické typování: co to ve skutečnosti znamená</h3>
+<p>Python je <strong>dynamicky typovaný</strong>: typ se zjišťuje až za běhu a patří objektu, ne jménu. Tentýž název proto
+může postupně ukazovat na hodnoty různých typů:</p>
+<pre><code>x = 42          # x ukazuje na objekt typu int
+x = "ahoj"      # teď ukazuje na objekt typu str; int 42 se jen přestal používat
+print(type(x))</code></pre>
+<pre class="output">&lt;class 'str'&gt;</pre>
+<p>Zároveň je Python <strong>silně typovaný</strong>: nemíchá typy potichu. <code>"1" + 1</code> skončí chybou
+<code>TypeError</code>, ne výsledkem <code>2</code> nebo <code>"11"</code> (jako třeba JavaScript). Převod musíš napsat výslovně:
+<code>int("1") + 1</code>.</p>
+<div class="box why">
+  <strong class="title">Proč to řešit?</strong>
+  Ve Sparku chybu v typu sloupce zjistíš při čtení nebo zápisu dat. V Pythonu se chyba objeví teprve ve chvíli, kdy se
+  řádek kódu skutečně provede. Proto jsou důležité type hinty (sekce 6) a testy: zachytí chybu dřív než produkce.
+</div>
+
+<h3>Detail k jednotlivým typům</h3>
+<ul>
+  <li><strong><code>int</code></strong> — libovolně velké celé číslo (<code>2 ** 100</code> funguje). Spark <code>bigint</code> má limit
+  64 bitů, takže při zápisu do Sparku může velké číslo přetéct nebo spadnout. Dělení <code>/</code> vždy vrací <code>float</code>,
+  celočíselné dělení je <code>//</code> a zbytek <code>%</code>.</li>
+  <li><strong><code>float</code></strong> — 64bitové binární číslo (IEEE 754), stejné jako Spark <code>double</code>. Hodí se na měření a
+  statistiku, ne na peníze (viz sekce 2). Porovnávej přes <code>math.isclose(a, b)</code>, ne přes <code>==</code>.</li>
+  <li><strong><code>str</code></strong> — neměnná posloupnost znaků v Unicode. Metody jako <code>.strip()</code>, <code>.upper()</code>,
+  <code>.replace()</code> <em>nikdy nemění</em> původní string, vracejí nový. Samotné volání <code>s.strip()</code> bez uložení výsledku
+  proto nic neudělá.</li>
+  <li><strong><code>None</code></strong> — jediná hodnota typu <code>NoneType</code>, znamená „žádná hodnota“. Funkce bez <code>return</code>
+  vrací <code>None</code>. Chová se jako <code>NULL</code> ve Sparku, ale s jedním rozdílem: <code>None == None</code> je <code>True</code>,
+  zatímco <code>NULL = NULL</code> v SQL dává <code>NULL</code>.</li>
+  <li><strong><code>bool</code></strong> — pouze <code>True</code> a <code>False</code>, podtřída <code>int</code> (<code>True == 1</code>,
+  <code>False == 0</code>). Proto <code>sum([True, False, True])</code> je <code>2</code>, což se hodí pro počítání splněných podmínek.</li>
+</ul>
 <table>
   <tr><th>Python</th><th>Příklad</th><th>Spark typ</th><th>Poznámka</th></tr>
   <tr><td><code>int</code></td><td><code>42</code></td><td><code>bigint</code> (LongType)</td><td>Python int nemá horní limit.</td></tr>
@@ -64,6 +122,20 @@ print(Decimal("0.1") + Decimal("0.2"), Decimal(0.1))</code></pre>
 </div>
 <p>Zaokrouhlení na 2 místa: <code>Decimal("0.005").quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)</code> → <code>Decimal('0.01')</code>.
 Neplatný text (<code>Decimal("abc")</code>) vyhodí <code>decimal.InvalidOperation</code>.</p>
+<h3>Zaokrouhlování: proč <code>ROUND_HALF_UP</code></h3>
+<p>Výchozí režim modulu <code>decimal</code> i vestavěného <code>round()</code> je <code>ROUND_HALF_EVEN</code> („bankéřské“ zaokrouhlování):
+hodnota přesně uprostřed se zaokrouhlí na nejbližší <em>sudou</em> číslici. Tedy <code>Decimal("0.125")</code> → <code>0.12</code>,
+ale <code>Decimal("0.135")</code> → <code>0.14</code>. Účetnictví a Spark (<code>round()</code>) obvykle čekají klasické „půlku nahoru“ —
+proto se v kódu výslovně uvádí <code>ROUND_HALF_UP</code>.</p>
+<table>
+  <tr><th>Vstup</th><th><code>ROUND_HALF_UP</code></th><th><code>ROUND_HALF_EVEN</code></th></tr>
+  <tr><td><code>0.125</code></td><td><code>0.13</code></td><td><code>0.12</code></td></tr>
+  <tr><td><code>0.135</code></td><td><code>0.14</code></td><td><code>0.14</code></td></tr>
+  <tr><td><code>2.5</code> (na celé)</td><td><code>3</code></td><td><code>2</code></td></tr>
+</table>
+<p>Dvě pravidla k <code>Decimal</code>: (1) nemíchej ho s <code>float</code> — <code>Decimal("1.1") + 1.1</code> vyhodí <code>TypeError</code>;
+(2) s <code>int</code> se míchat smí. Kvantizace <code>quantize(Decimal("0.01"))</code> nastaví počet desetinných míst, což odpovídá
+<code>scale</code> ve Spark typu <code>decimal(p, s)</code>.</p>
 
 <h2>3. Kolekce</h2>
 <table>
@@ -86,26 +158,167 @@ print(list(dict.fromkeys(["b", "a", "b", "c"])))     # deduplikace se zachován�
 PRG 10
 ['b', 'a', 'c']</pre>
 
-<h3>Truthiness — co je „nepravdivé“</h3>
+<h3>Truthiness — které hodnoty se v podmínce chovají jako False</h3>
+<p>Do podmínky <code>if ...:</code> nemusíš dát jen <code>True</code>/<code>False</code>. Python umí <strong>každou hodnotu převést na
+bool</strong>, jako by na ni zavolal <code>bool(hodnota)</code>. Hodnotám, které se převedou na <code>False</code>, se říká „falsy“,
+ostatním „truthy“. Pravidlo je jednoduché: <strong>falsy je „nic“ — nula, prázdno, <code>None</code></strong>; všechno ostatní je truthy.</p>
 <pre><code>print(bool(""), bool("0"), bool([]), bool(0), bool(None), bool([0]))</code></pre>
 <pre class="output">False True False False False True</pre>
-<p>Prázdné kolekce, <code>0</code>, <code>""</code> a <code>None</code> jsou „falsy“. Proto <code>if not cleaned:</code> chytí prázdný string.
-Ale pozor: pro test na <code>None</code> používej <code>is None</code> — <code>if not value</code> by chytilo i nulu.</p>
+<table>
+  <tr><th>Falsy (převede se na <code>False</code>)</th><th>Truthy (příklady)</th></tr>
+  <tr><td><code>None</code>, <code>False</code></td><td><code>True</code></td></tr>
+  <tr><td><code>0</code>, <code>0.0</code>, <code>Decimal("0")</code></td><td><code>1</code>, <code>-1</code>, <code>0.001</code></td></tr>
+  <tr><td><code>""</code> (prázdný string)</td><td><code>"0"</code>, <code>" "</code>, <code>"False"</code> — jakýkoli neprázdný string</td></tr>
+  <tr><td><code>[]</code>, <code>()</code>, <code>{}</code>, <code>set()</code></td><td><code>[0]</code>, <code>[None]</code> — kolekce s aspoň jedním prvkem, i kdyby byl falsy</td></tr>
+</table>
+<p>Proč je <code>[0]</code> truthy: seznam se nehodnotí podle prvků, ale podle <em>délky</em>. Má jeden prvek, takže není prázdný.
+Vlastní třída se řídí metodou <code>__bool__</code> a pokud ji nemá, metodou <code>__len__</code> (nula = falsy); bez obou je
+vždy truthy.</p>
+
+<h4>K čemu je to dobré</h4>
+<pre><code>cleaned = raw.strip()
+if not cleaned:                 # pokryje "" i řetězec z mezer, které strip() odstranil
+    return None
+
+items = get_items()
+if items:                       # místo if len(items) &gt; 0
+    process(items)
+
+name = user_input or "default"  # `or` vrátí první truthy operand</code></pre>
+
+<h4>Kdy truthiness zradí</h4>
+<ul>
+  <li><strong>Nula je platná hodnota.</strong> <code>if not amount:</code> chytí <code>None</code>, ale i <code>0</code>.
+  Pokud je <code>0</code> legitimní částka, ptej se přesně: <code>if amount is None:</code>. Totéž pro <code>x or default</code> —
+  <code>0 or 10</code> vrátí <code>10</code>, i když jsi chtěl zachovat nulu.</li>
+  <li><strong>Neprázdný string je vždy truthy.</strong> <code>bool("False")</code> i <code>bool("0")</code> jsou <code>True</code>.
+  Při čtení konfigurace nebo proměnných prostředí tedy nikdy nepiš <code>if os.getenv("FLAG"):</code> pro hodnoty typu "false";
+  porovnej text: <code>value.strip().lower() in {"1", "true", "yes"}</code>.</li>
+  <li><strong>Spark <code>Column</code> nelze použít v <code>if</code>.</strong> <code>if df.a &gt; 1 and df.b &lt; 5:</code> spadne
+  na <code>ValueError: Cannot convert column into bool</code>. Sloupcové podmínky se spojují přes <code>&amp;</code>, <code>|</code>, <code>~</code>
+  a každá podmínka musí být v závorkách: <code>(df.a &gt; 1) &amp; (df.b &lt; 5)</code>. Samotný <code>DataFrame</code> je naopak vždy truthy
+  (nemá <code>__len__</code>), takže <code>if df:</code> nic neověřuje. Prázdnost zjistíš přes <code>df.isEmpty()</code>.</li>
+</ul>
+<div class="box trap">
+  <strong class="title">Pravidlo</strong>
+  Na <code>None</code> se vždy ptej <code>is None</code> / <code>is not None</code>. Truthiness (<code>if not x</code>) používej jen když
+  chceš opravdu otestovat „je to prázdné nebo nulové“ a víš, že <code>0</code> a <code>""</code> mají znamenat totéž co chybějící hodnota.
+</div>
 
 <h2>4. Mutabilita a reference</h2>
-<p>Proměnná v Pythonu je <strong>štítek na objektu</strong>, ne krabička s kopií. Přiřazení <code>b = a</code> nic nekopíruje.</p>
+<p>Tahle sekce vysvětluje jednu věc, na které stojí většina překvapivých chyb v Pythonu: <strong>co se stane, když
+čemusi přiřadíš jméno a pak to změníš</strong>. Pojďme na to po částech.</p>
+
+<h3>4.1 Proměnná je štítek, objekt žije jinde</h3>
+<p>V jazycích jako C je proměnná „krabička“ s hodnotou uvnitř. V Pythonu je to opačně: <strong>objekt</strong> (seznam, číslo, string)
+žije v paměti sám za sebe a <strong>proměnná je jen jméno, které na něj ukazuje</strong>. Příkaz <code>b = a</code> neudělá kopii objektu.
+Udělá druhý štítek na tentýž objekt.</p>
 <pre><code>a = [1, 2]
-b = a
+b = a                # b ukazuje na STEJNÝ seznam jako a
+b.append(3)          # změníme objekt přes štítek b
+print(a)             # a vidí změnu, protože je to pořád ten samý objekt
+print(a is b)        # `is` ptá se: jde o tentýž objekt?
+print(id(a) == id(b))  # id() = identita objektu (adresa v paměti)</code></pre>
+<pre class="output">[1, 2, 3]
+True
+True</pre>
+<p>Schéma:</p>
+<pre><code>a ──┐
+    ├──▶ [1, 2, 3]      jeden objekt, dva štítky
+b ──┘</code></pre>
+
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Představ si sdílený dokument na cloudu. <code>b = a</code> není kopie, je to druhý odkaz na tentýž dokument: když ho přes
+  jeden odkaz upravíš, uvidí to i ten druhý. Chceš-li nezávislou verzi, musíš dokument výslovně zkopírovat.
+  <pre><code>a = [1, 2]
+b = a          # odkaz na stejný seznam
+c = list(a)    # skutečná kopie
 b.append(3)
-print(a, a is b)
-
-c = list(a)        # mělká kopie
-c.append(4)
 print(a, c)</code></pre>
-<pre class="output">[1, 2, 3] True
-[1, 2, 3] [1, 2, 3, 4]</pre>
+  <pre class="output">[1, 2, 3] [1, 2]</pre>
+</div>
 
-<h3>Mělká vs. hluboká kopie</h3>
+<h3>4.2 Měnitelné (mutable) a neměnné (immutable) typy</h3>
+<p>Objekt je <strong>mutable</strong>, pokud ho lze změnit „na místě“ (stejný objekt, jiný obsah). Je <strong>immutable</strong>, pokud se
+jeho obsah po vytvoření změnit nedá — jakákoliv „změna“ vytvoří <em>nový</em> objekt.</p>
+<table>
+  <tr><th>Immutable</th><th>Mutable</th></tr>
+  <tr><td><code>int</code>, <code>float</code>, <code>bool</code>, <code>Decimal</code></td><td><code>list</code></td></tr>
+  <tr><td><code>str</code>, <code>bytes</code></td><td><code>dict</code></td></tr>
+  <tr><td><code>tuple</code>, <code>frozenset</code></td><td><code>set</code></td></tr>
+  <tr><td><code>None</code>, <code>date</code>, <code>datetime</code></td><td>instance vlastních tříd (pokud nejsou <code>frozen</code>)</td></tr>
+</table>
+<pre><code>s = "abc"
+t = s.upper()          # vrátí NOVÝ string, s se nezmění
+print(s, t)
+
+n = 5
+m = n
+m += 1                 # u int vznikne nový objekt 6; m teď ukazuje jinam, n zůstává 5
+print(n, m)
+
+items = [1, 2]
+alias = items
+alias += [3]           # u list += mění objekt NA MÍSTĚ
+print(items, alias)</code></pre>
+<pre class="output">abc ABC
+5 6
+[1, 2, 3] [1, 2, 3]</pre>
+<p>Všimni si rozdílu u <code>+=</code>: u <code>int</code> je to zkratka za „vytvoř nový objekt a přepiš štítek“, u
+<code>list</code> je to „přidej do existujícího objektu“. Proto se změna u seznamu projeví i přes jiná jména, u čísla ne.</p>
+
+<h3>4.3 Jak je to s tuple, který obsahuje list</h3>
+<p>Neměnnost platí jen na úrovni samotného objektu: tuple nelze přepsat prvky, ale pokud některý prvek sám je mutable,
+změnit ho jde.</p>
+<pre><code>t = ("PRG", [1, 2])
+t[1].append(3)         # OK: měním list uvnitř, tuple pořád drží tentýž list
+print(t)
+# t[0] = "BRN"         # TypeError: tuple nepodporuje přiřazení prvku</code></pre>
+<pre class="output">('PRG', [1, 2, 3])</pre>
+<p>Souvisí s tím <strong>hashovatelnost</strong>: klíče ve <code>dict</code> a prvky v <code>set</code> musí mít stálou hash hodnotu, proto
+musí být immutable. <code>{("PRG", 1): "x"}</code> funguje, <code>{["PRG", 1]: "x"}</code> vyhodí <code>TypeError: unhashable type: 'list'</code>.</p>
+
+<h3>4.4 <code>==</code> versus <code>is</code></h3>
+<ul>
+  <li><code>a == b</code> — mají objekty <strong>stejnou hodnotu</strong>?</li>
+  <li><code>a is b</code> — jsou to <strong>tentýž objekt</strong> v paměti?</li>
+</ul>
+<pre><code>x = [1, 2]
+y = [1, 2]
+print(x == y, x is y)   # stejná hodnota, ale dva různé objekty</code></pre>
+<pre class="output">True False</pre>
+<p><code>is</code> používej prakticky jen pro <code>None</code>, <code>True</code> a <code>False</code>. U čísel a stringů je výsledek <code>is</code>
+závislý na interních optimalizacích Pythonu (malá čísla a některé stringy se sdílejí) a nelze se na něj spolehnout.</p>
+
+<h3>4.5 Co se děje při volání funkce</h3>
+<p>Při volání se parametry chovají jako přiřazení: parametr je <em>nový štítek na tentýž objekt</em>, který jsi předal. Proto funkce
+může změnit mutable argument tak, že to volající uvidí.</p>
+<pre><code>def add_default(config: dict) -&gt; None:
+    config["retries"] = 3          # mutuje objekt volajícího!
+
+settings = {"timeout": 10}
+add_default(settings)
+print(settings)</code></pre>
+<pre class="output">{'timeout': 10, 'retries': 3}</pre>
+<p>Změna <em>štítku</em> uvnitř funkce (<code>config = {...}</code>) se ven nepřenese, změna <em>objektu</em> ano. Bezpečný postup:
+funkce vstup nemění a vrátí nový objekt (<code>result = dict(config); result["retries"] = 3; return result</code>).</p>
+
+<h3>4.6 Kopírování: mělké a hluboké</h3>
+<p>Chceš-li mít samostatný objekt, musíš ho zkopírovat. Existují dvě úrovně:</p>
+<ul>
+  <li><strong>Mělká kopie</strong> (<code>list(a)</code>, <code>a.copy()</code>, <code>a[:]</code>, <code>dict(d)</code>, <code>{**d}</code>) — vytvoří nový vnější
+  objekt, ale <em>prvky uvnitř</em> zůstanou sdílené.</li>
+  <li><strong>Hluboká kopie</strong> (<code>copy.deepcopy(a)</code>) — rekurzivně zkopíruje i všechny vnořené objekty.</li>
+</ul>
+<pre><code>a = [1, 2, 3]
+c = list(a)            # mělká kopie plochého seznamu
+c.append(4)
+print(a, c)            # u plochého seznamu stačí, prvky jsou immutable čísla</code></pre>
+<pre class="output">[1, 2, 3] [1, 2, 3, 4]</pre>
+<p>Problém nastává u <strong>vnořených</strong> struktur — a tou je typicky konfigurace.</p>
+
+<h3>Mělká vs. hluboká kopie na vnořeném dictu</h3>
 <pre><code>import copy
 
 base = {"spark": {"shuffle": 200}}
@@ -143,6 +356,10 @@ print(bad("a"), bad("b"))</code></pre>
   Defaultní hodnoty se vyhodnotí jednou, když Python čte <code>def</code>. Všechna volání bez <code>bucket</code> sdílí
   <em>ten samý</em> list. Stejná past existuje v dataclassech — tam ji Python rovnou zakáže (lekce 02, <code>field(default_factory=list)</code>).
 </div>
+<p>Je to přímý důsledek sekce 4: default <code>[]</code> je <em>jeden objekt</em>, na který ukazuje štítek <code>bucket</code> při každém volání bez
+argumentu. První <code>append</code> ho změní a změna zůstane „uložená“ ve funkci. Pro immutable defaulty (<code>0</code>, <code>""</code>,
+<code>None</code>, <code>()</code>) problém neexistuje, protože je nelze změnit na místě. Vzor <code>None</code> → vytvoř nový objekt uvnitř funkce
+platí pro každý mutable default: <code>list</code>, <code>dict</code> i <code>set</code>.</p>
 
 <h2>6. Type hinty</h2>
 <table>

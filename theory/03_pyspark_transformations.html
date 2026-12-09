@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>03 PySpark transformace — learning_vigre</title>
+<title>03 PySpark transformace — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,7 +22,48 @@
 <h1>03 — PySpark transformace jako testovatelné třídy</h1>
 <p class="subtitle">Cvičení: <code>src/03_pyspark_transformations/cviceni.py</code> · testy: <code>pytest tests/exercises/test_03_pyspark_transformations.py -v</code></p>
 
+<h2>Jednoduše: o co tu jde</h2>
+<p>Spark je nástroj, který zpracovává obrovské tabulky rozdělené mezi mnoho počítačů. V lekci se naučíš, jak psát kroky, které
+z tabulky udělají jinou tabulku, tak aby šly vyzkoušet na malých datech bez clusteru. Zjistíš také, že Spark „vážně“
+nepočítá hned, ale nejdřív si jen zapíše plán. Data engineer to potřebuje, protože pipeline, která nejde otestovat, se
+rozbíjí až v produkci, když je oprava nejdražší.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th><th>Přirovnání</th></tr>
+  <tr><td>DataFrame</td><td>tabulka ve Sparku</td><td>list v Excelu, který se dělí mezi mnoho počítačů</td></tr>
+  <tr><td>transformace</td><td>krok, který z tabulky udělá jinou tabulku</td><td>štítek v receptu „nakrájej cibuli“</td></tr>
+  <tr><td>akce</td><td>krok, který skutečně spustí výpočet (<code>count</code>, <code>show</code>)</td><td>samé vaření podle receptu</td></tr>
+  <tr><td>lazy evaluation</td><td>Spark počítá až při akci</td><td>nakupovací seznam: obchod navštívíš až na konci</td></tr>
+  <tr><td>immutabilita</td><td>metoda nic nemění, vrací novou tabulku</td><td>kopírka dokumentu s úpravami, originál zůstane</td></tr>
+  <tr><td><code>Column</code> výraz</td><td>popis výpočtu nad sloupcem, ne hodnota</td><td>vzorec v buňce Excelu</td></tr>
+  <tr><td>NULL</td><td>chybějící hodnota</td><td>prázdné políčko: nevíme, co tam má být</td></tr>
+  <tr><td>dependency injection</td><td>závislost dostaneš zvenku, nevyrábíš ji sám</td><td>kuchař dostane suroviny, nechodí nakupovat</td></tr>
+  <tr><td><code>Protocol</code></td><td>popis „jaké metody objekt musí mít“</td><td>zásuvka: je jedno, jaký spotřebič, hlavně pasuje</td></tr>
+  <tr><td>mock / fake</td><td>nepravdivá náhrada skutečné závislosti v testu</td><td>treninční panna místo pacienta</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Nejdřív čti sekce 2 (čistá funkce), 4 (lazy evaluation), 5 (immutabilita) a 15 (testování). Na první čtení můžeš
+přeskočit sekci 12 (<code>Protocol</code>), 13 (<code>TYPE_CHECKING</code>) a 14 (ANSI mód a <code>try_cast</code>). Vrať se k nim,
+když je budeš potřebovat. Potřebuješ-li ve Sparku základy, začni však sekcí 4.
+</div>
+
+<div class="box why">
+  <strong class="title">O čem lekce je</strong>
+  PySpark už znáš. Tady se učíš <em>jak ho napsat tak, aby šel otestovat a znovu použít</em>: transformace jako čisté funkce
+  <code>DataFrame -&gt; DataFrame</code>, injektovaná <code>SparkSession</code>, injektované hodiny, malé testy na malých DataFrame.
+  Nejdřív si projdeme „jak se Spark chová“ (lazy evaluation, immutabilita, <code>Column</code> výrazy, NULL, Decimal) — bez toho se
+  testy píšou špatně — a potom „jak to zabalit do tříd“.
+</div>
+<ol>
+  <li>Notebook vs. produkce · 2. Čisté funkce · 3. <code>DataFrame.transform</code> · 4. Lazy evaluation · 5. Immutabilita</li>
+  <li>6. <code>Column</code> výrazy · 7. <code>withColumn</code>/<code>select</code>/<code>when</code> · 8. NULL · 9. Decimal a <code>cast</code></li>
+  <li>10. DI · 11. Třídy-transformace · 12. <code>Protocol</code> · 13. <code>TYPE_CHECKING</code> · 14. ANSI + <code>try_cast</code> · 15. Testování · 16. Typické chyby</li>
+</ol>
+
 <h2>1. Notebook vs. produkce</h2>
+<p>V notebooku je přirozené psát „buňku za buňkou“ a výsledek kontrolovat okem. V produkci (job na Databricks, CI, code review)
+potřebuješ opak: kód, který <strong>spustí stroj</strong> a automaticky řekne „sedí / nesedí“. K tomu musí být každý kousek logiky
+samostatně volatelný a nesmí si „sahat“ na věci mimo sebe (cesty, aktuální čas, globální <code>spark</code>).</p>
 <div class="grid-2">
 <div>
 <span class="label">Notebook</span>
@@ -57,7 +98,389 @@ class CastAmount:
   <tr><td><code>datetime.now()</code> uvnitř → nedeterministický výsledek</td><td>Injektované hodiny <code>clock: Callable[[], datetime]</code></td></tr>
 </table>
 
-<h2>2. Dependency injection (DI) — „nevyráběj si závislosti sám, nech si je dát“</h2>
+<h2>2. Čistá transformace: <code>DataFrame -&gt; DataFrame</code></h2>
+<p><strong>Čistá funkce</strong> = výsledek závisí jen na argumentech a funkce nemá vedlejší efekty (nezapisuje, nečte globály,
+nevolá <code>datetime.now()</code>). Transformace DataFrame je čistá, když <strong>vezme DataFrame (a případně parametry) a vrátí nový
+DataFrame</strong>. Nic jiného.</p>
+<div class="grid-2">
+<div>
+<span class="label">Špatně: skryté závislosti</span>
+<pre class="bad"><code>def add_gross(df):
+    rate = spark.conf.get("vat")        # globální spark
+    df.createOrReplaceTempView("t")     # vedlejší efekt
+    return spark.sql(f"SELECT *, net*{rate} AS gross FROM t")</code></pre>
+</div>
+<div>
+<span class="label">Dobře: vše je parametr</span>
+<pre class="good"><code>def add_gross(df: DataFrame, rate: Decimal) -&gt; DataFrame:
+    return df.withColumn(
+        "gross", (F.col("net") * F.lit(rate)).cast("decimal(12,2)"))</code></pre>
+</div>
+</div>
+<p>Proč na tom záleží: čistou funkci otestuješ jedním malým DataFrame, voláš ji kolikrát chceš a pořadí testů nehraje roli.</p>
+<div class="box why">
+  <strong class="title">Proč ne globální <code>spark</code> a temp view?</strong>
+  Temp view je sdílený stav v session: dva testy (nebo dva joby na stejném clusteru) si ho přepíšou. Funkce, která
+  pracuje jen s tím, co dostala, žádný takový problém mít nemůže.
+</div>
+
+<h2>3. <code>DataFrame.transform</code> — řetězení čistých funkcí</h2>
+<p>Od Spark 3.3 má DataFrame metodu <code>transform(func, *args, **kwargs)</code>. Zavolá <code>func(df, *args, **kwargs)</code> a
+vrátí výsledek. Smysl: řetězit vlastní funkce stejně čitelně jako vestavěné metody.</p>
+<pre><code>from decimal import Decimal
+from pyspark.sql import functions as F
+
+df = spark.createDataFrame(
+    [("T1", Decimal("100.00")), ("T2", Decimal("50.00"))],
+    "id string, net decimal(12,2)",
+)
+
+def with_gross(df, rate):
+    return df.withColumn("gross", (F.col("net") * F.lit(rate)).cast("decimal(12,2)"))
+
+def only_big(df, min_net):
+    return df.filter(F.col("net") &gt;= min_net)
+
+result = (
+    df.transform(with_gross, Decimal("1.21"))     # extra argumenty se předají funkci
+      .transform(only_big, Decimal("60"))
+)
+result.show()</code></pre>
+<pre class="output">+---+------+------+
+| id|   net| gross|
++---+------+------+
+| T1|100.00|121.00|
++---+------+------+</pre>
+<table>
+  <tr><th>Zápis</th><th>Kdy</th></tr>
+  <tr><td><code>only_big(with_gross(df, r), m)</code></td><td>Funguje, ale čte se „zevnitř ven“ — u 5 kroků nepřehledné.</td></tr>
+  <tr><td><code>df.transform(f, arg)</code></td><td>Funkce s parametry; čte se shora dolů.</td></tr>
+  <tr><td><code>df.transform(step.transform)</code></td><td>Transformace je metoda objektu (viz sekce 11) — předáváš <em>bound method</em>.</td></tr>
+  <tr><td><code>df.transform(lambda d: ...)</code></td><td>Jednorázově; nelze ji samostatně otestovat, v produkci raději pojmenovaná funkce.</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Past: funkce musí něco vrátit</strong>
+  Když <code>func</code> zapomene <code>return</code>, <code>transform</code> vyhodí <code>TypeError</code> (výsledek je <code>None</code>,
+  ne DataFrame). Podobně: funkci předávej <em>bez závorek</em> — <code>df.transform(step.transform)</code>, ne
+  <code>df.transform(step.transform(df))</code>.
+</div>
+
+<h2>4. Lazy evaluation — transformace nic nepočítají</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Lazy evaluation je jako nakupovací seznam: při psaní seznamu ještě nikam nejdeš. Do obchodu vyrazíš až ve chvíli, kdy
+  skutečně potřebuješ věci domů (akce). Díky tomu Spark vidí celý seznam najednou a umí ho zkrátit.
+  <pre><code>df2 = df.filter(F.col("net") &gt; 10)   # jen zápis do seznamu, nic se nepočítá
+df2.count()                          # až tady Spark skutečně pracuje</code></pre>
+</div>
+<p>Spark rozlišuje dva druhy operací:</p>
+<table>
+  <tr><th></th><th>Transformace</th><th>Akce</th></tr>
+  <tr><td>Příklady</td><td><code>select</code>, <code>filter</code>, <code>withColumn</code>, <code>join</code>, <code>groupBy().agg()</code>, <code>dropna</code></td><td><code>collect</code>, <code>count</code>, <code>show</code>, <code>write</code>, <code>toPandas</code></td></tr>
+  <tr><td>Co dělá</td><td>jen <strong>rozšíří plán</strong> (logical plan)</td><td>plán optimalizuje a <strong>skutečně spustí</strong></td></tr>
+  <tr><td>Vrací</td><td>nový DataFrame</td><td>data / <code>None</code> / zapíše soubory</td></tr>
+</table>
+<pre><code>step = df.withColumn("gross", F.col("net") * 2)   # okamžité, žádný job se nespustil
+print(type(step).__name__)
+print(step.columns)                              # schéma známe z plánu, data ne
+step.explain()                                   # ukáže plán, stále bez počítání</code></pre>
+<pre class="output">DataFrame
+['id', 'net', 'gross']
+== Physical Plan ==
+... Project [id, net, (net * 2) AS gross] ...</pre>
+<p>Důsledky pro psaní transformací a testů:</p>
+<ul>
+  <li><strong>Transformace je levná</strong> — můžeš si jich vytvořit libovolně mnoho; počítá se až při akci.</li>
+  <li><strong>Chyba v názvu sloupce</strong> vyletí hned při volání (<code>AnalysisException</code> — Spark kontroluje plán okamžitě),
+  ale <strong>chyba v datech</strong> (např. špatný cast v ANSI módu) až při akci.</li>
+  <li><strong>Test musí zavolat akci</strong> (<code>collect()</code>, <code>count()</code>) — jinak ověřil jen to, že se plán sestavil.</li>
+  <li>Každá akce počítá plán <strong>znovu</strong>; kdo chce výsledek použít víckrát, použije <code>cache()</code> / zápis do tabulky.</li>
+</ul>
+<div class="box trap">
+  <strong class="title">Past: test, který nic netestuje</strong>
+  <pre class="bad"><code>def test_cast(spark):
+    df = spark.createDataFrame([("abc",)], "a string")
+    CastAmount("a").transform(df)        # žádná akce, žádný assert → test vždy zelený</code></pre>
+  Vždy <code>collect()</code> a <code>assert</code> na hodnoty.
+</div>
+<div class="box spark">
+  <strong class="title">Spark Connect / Databricks serverless</strong>
+  V režimu Spark Connect je i analýza plánu líná — i chyba v názvu sloupce se tam projeví až při akci. Nespoléhej tedy na to, že
+  <code>withColumn</code> sám chybu odhalí; v testu zavolej akci.
+</div>
+
+<h2>5. Immutabilita DataFrame — „metoda nic nemění, vrací nový“</h2>
+<p>DataFrame je <strong>neměnný</strong>. Každá transformace vrací <em>nový</em> objekt; původní zůstává, jaký byl.</p>
+<pre><code>df = spark.createDataFrame([("T1", 10)], "id string, qty int")
+
+df.withColumn("qty", F.col("qty") * 2)      # výsledek zahozen → na df to nemá vliv
+df.show()
+
+doubled = df.withColumn("qty", F.col("qty") * 2)
+doubled.show()</code></pre>
+<pre class="output">+---+---+
+| id|qty|
++---+---+
+| T1| 10|
++---+---+
+
++---+---+
+| id|qty|
++---+---+
+| T1| 20|
++---+---+</pre>
+<div class="box trap">
+  <strong class="title">Past: zahozený výsledek</strong>
+  Typická chyba z pandasu (<code>inplace</code>): <code>df.dropna(...)</code> samo o sobě nic neudělá. Musíš výsledek přiřadit
+  nebo vrátit. V pipeline proto píšeš <code>df = step.transform(df)</code>.
+</div>
+<div class="box why">
+  <strong class="title">Proč to zajímá testy?</strong>
+  Transformace nemůže „rozbít“ vstupní DataFrame — v testu tedy můžeš stejný <code>df</code> použít pro víc kroků a výsledky
+  se neovlivní. Totéž pravidlo platí pro Python objekty v konstruktoru: <code>list(required_columns)</code> uloží <em>kopii</em>,
+  takže pozdější <code>append</code> volajícího krok nezmění (viz <code>DropIncompleteRows</code> a test na kopii seznamu).
+</div>
+
+<h2>6. <code>Column</code> výrazy — <code>&amp;</code>, <code>|</code>, <code>~</code> a závorky</h2>
+<p><code>F.col("qty") &gt; 50</code> <strong>není</strong> Python <code>bool</code>. Je to objekt <code>Column</code> — popis výpočtu, který
+Spark provede nad každým řádkem. Proto nelze použít <code>and</code>, <code>or</code>, <code>not</code>; Python je neumí přetížit.</p>
+<table>
+  <tr><th>Python (bool)</th><th>PySpark (<code>Column</code>)</th><th>SQL</th></tr>
+  <tr><td><code>a and b</code></td><td><code>(a) &amp; (b)</code></td><td><code>a AND b</code></td></tr>
+  <tr><td><code>a or b</code></td><td><code>(a) | (b)</code></td><td><code>a OR b</code></td></tr>
+  <tr><td><code>not a</code></td><td><code>~(a)</code></td><td><code>NOT a</code></td></tr>
+  <tr><td><code>x == None</code></td><td><code>c.isNull()</code></td><td><code>c IS NULL</code></td></tr>
+  <tr><td><code>x in (1, 2)</code></td><td><code>c.isin(1, 2)</code></td><td><code>c IN (1, 2)</code></td></tr>
+</table>
+<pre><code>df = spark.createDataFrame(
+    [("T1", "PRG", 120), ("T2", "BRN", 30), ("T3", None, 500)],
+    "id string, store string, qty int",
+)
+
+df.filter((F.col("qty") &gt; 50) &amp; (F.col("store") == "PRG")).show()
+df.filter(~F.col("store").isin("PRG")).show()</code></pre>
+<pre class="output">+---+-----+---+
+| id|store|qty|
++---+-----+---+
+| T1|  PRG|120|
++---+-----+---+
+
++---+-----+---+
+| id|store|qty|
++---+-----+---+
+| T2|  BRN| 30|
++---+-----+---+</pre>
+<p>Druhý výpis nemá <code>T3</code>: <code>NULL IN ('PRG')</code> je <code>NULL</code>, <code>NOT NULL</code> je pořád <code>NULL</code> a
+<code>filter</code> propouští jen řádky, kde je podmínka <code>TRUE</code> (viz sekce 8).</p>
+<div class="box trap">
+  <strong class="title">Past 1: chybějící závorky</strong>
+  V Pythonu mají <code>&amp;</code> a <code>|</code> <em>vyšší</em> prioritu než <code>&gt;</code> a <code>==</code>.
+  <pre class="bad"><code>df.filter(F.col("qty") &gt; 50 &amp; F.col("store") == "PRG")</code></pre>
+  Python to přečte jako <code>qty &gt; (50 &amp; store) == "PRG"</code> → řetězené porovnání → <code>ValueError: CANNOT_CONVERT_COLUMN_INTO_BOOL</code>.
+  Pravidlo: <strong>každé porovnání do vlastních závorek</strong>.
+</div>
+<div class="box trap">
+  <strong class="title">Past 2: <code>and</code> / <code>or</code> / <code>if col:</code></strong>
+  <pre class="bad"><code>if F.col("qty") &gt; 50:          # ValueError: CANNOT_CONVERT_COLUMN_INTO_BOOL
+    ...</code></pre>
+  Hodnotu řádku Python při sestavování plánu nezná. Větvení po řádcích dělá <code>F.when</code> (sekce 7).
+</div>
+<div class="box tip">
+  <strong class="title">Tip: pojmenuj si podmínky</strong>
+  <pre class="good"><code>is_big = F.col("qty") &gt; 50
+is_prague = F.col("store") == "PRG"
+df.filter(is_big &amp; is_prague)</code></pre>
+  <code>Column</code> je obyčejná hodnota; můžeš ji uložit do proměnné, vrátit z funkce nebo dát do seznamu.
+</div>
+
+<h2>7. <code>withColumn</code>, <code>select</code>, <code>when</code></h2>
+<h3>Řetězec vs. sloupec — kdy je co</h3>
+<table>
+  <tr><th>Zápis</th><th>Význam</th></tr>
+  <tr><td><code>F.col("qty")</code>, <code>df.qty</code>, <code>df["qty"]</code></td><td>sloupec podle názvu</td></tr>
+  <tr><td><code>F.lit("PRG")</code></td><td>konstantní hodnota jako sloupec</td></tr>
+  <tr><td><code>F.upper("store")</code>, <code>F.coalesce("a", "b")</code></td><td>u většiny funkcí je řetězec <strong>název sloupce</strong></td></tr>
+  <tr><td><code>F.col("store") == "PRG"</code>, <code>F.when(cond, "big")</code></td><td>řetězec na pravé straně / v hodnotě <code>when</code> je <strong>literál</strong></td></tr>
+</table>
+<p>Chceš-li být si jistý, že řetězec je literál, obal ho <code>F.lit(...)</code>. Zvlášť u <code>coalesce</code>, <code>concat</code> a podobných.</p>
+
+<h3><code>withColumn</code> — přidat nebo nahradit jeden sloupec</h3>
+<pre><code>df.withColumn("qty_x2", F.col("qty") * 2).show()
+df.withColumn("qty", F.col("qty") * 2).show()       # stejné jméno → sloupec se NAHRADÍ</code></pre>
+<pre class="output">+---+-----+---+------+
+| id|store|qty|qty_x2|
++---+-----+---+------+
+| T1|  PRG|120|   240|
+| T2|  BRN| 30|    60|
+| T3| NULL|500|  1000|
++---+-----+---+------+
+
++---+-----+----+
+| id|store| qty|
++---+-----+----+
+| T1|  PRG| 240|
+| T2|  BRN|  60|
+| T3| NULL|1000|
++---+-----+----+</pre>
+
+<h3><code>select</code> — vybrat / přeskládat / spočítat</h3>
+<pre><code>df.select("id", (F.col("qty") / 10).alias("tens")).show()</code></pre>
+<pre class="output">+---+-----+
+| id| tens|
++---+-----+
+| T1| 12.0|
+| T2|  3.0|
+| T3| 50.0|
++---+-----+</pre>
+<table>
+  <tr><th>Potřebuji</th><th>Použij</th></tr>
+  <tr><td>přidat/změnit 1 sloupec</td><td><code>withColumn</code></td></tr>
+  <tr><td>přidat/změnit víc sloupců</td><td><code>withColumns({...})</code> (Spark 3.3+) nebo jedno <code>select("*", ...)</code></td></tr>
+  <tr><td>jen některé sloupce / pořadí</td><td><code>select</code></td></tr>
+  <tr><td>přejmenovat všechny najednou</td><td><code>toDF(*names)</code></td></tr>
+  <tr><td>přejmenovat jeden</td><td><code>withColumnRenamed(old, new)</code></td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Past: <code>withColumn</code> ve smyčce</strong>
+  Každé volání přidá do plánu další vrstvu; u desítek sloupců se analýza plánu citelně zpomalí. Raději jeden
+  <code>select</code> / <code>withColumns</code>. Příklad: přejmenování všech sloupců dělej přes <code>toDF(*new_names)</code>,
+  ne smyčkou <code>withColumnRenamed</code>.
+</div>
+
+<h3><code>when</code> / <code>otherwise</code> — if/elif/else po řádcích</h3>
+<pre><code>size = (
+    F.when(F.col("qty") &gt;= 100, "big")
+     .when(F.col("qty") &gt;= 50, "mid")
+     .otherwise("small")
+)
+df.select("id", "qty", size.alias("size")).show()</code></pre>
+<pre class="output">+---+---+-----+
+| id|qty| size|
++---+---+-----+
+| T1|120|  big|
+| T2| 30|small|
+| T3|500|  big|
++---+---+-----+</pre>
+<ul>
+  <li>Větve se vyhodnocují <strong>shora dolů, vyhrává první splněná</strong> (jako <code>elif</code>) — pořadí je důležité.</li>
+  <li>Bez <code>.otherwise(...)</code> je výsledek pro nesplněné řádky <code>NULL</code>, ne chyba.</li>
+  <li>Podmínka, která vyjde <code>NULL</code>, se bere jako nesplněná → padá se do další větve / <code>otherwise</code>.</li>
+</ul>
+
+<h2>8. Práce s NULL — tříhodnotová logika</h2>
+<p>V SQL a Sparku má podmínka tři výsledky: <code>TRUE</code>, <code>FALSE</code>, <code>NULL</code> („nevím“). Cokoliv porovnané s
+<code>NULL</code> dá <code>NULL</code> — dokonce i <code>NULL = NULL</code>. A <code>filter</code> propustí jen <code>TRUE</code>.</p>
+<pre><code>df = spark.createDataFrame([("T1", "PRG"), ("T2", None)], "id string, store string")
+
+df.filter(F.col("store") == None).show()        # ŠPATNĚ — vždy prázdné
+df.filter(F.col("store").isNull()).show()       # správně
+df.select("id", F.coalesce("store", F.lit("UNKNOWN")).alias("store")).show()</code></pre>
+<pre class="output">+---+-----+
+| id|store|
++---+-----+
++---+-----+
+
++---+-----+
+| id|store|
++---+-----+
+| T2| NULL|
++---+-----+
+
++---+-------+
+| id|  store|
++---+-------+
+| T1|    PRG|
+| T2|UNKNOWN|
++---+-------+</pre>
+<table>
+  <tr><th>Výraz</th><th>Výsledek</th></tr>
+  <tr><td><code>NULL = NULL</code></td><td><code>NULL</code> (ne TRUE)</td></tr>
+  <tr><td><code>NULL AND FALSE</code></td><td><code>FALSE</code></td></tr>
+  <tr><td><code>NULL AND TRUE</code></td><td><code>NULL</code></td></tr>
+  <tr><td><code>NULL OR TRUE</code></td><td><code>TRUE</code></td></tr>
+  <tr><td><code>NOT NULL</code></td><td><code>NULL</code></td></tr>
+  <tr><td><code>c.eqNullSafe(d)</code></td><td><code>TRUE</code>, když jsou obě NULL; nikdy NULL</td></tr>
+</table>
+<h3>Nástroje na NULL</h3>
+<table>
+  <tr><th>Co chceš</th><th>Nástroj</th></tr>
+  <tr><td>zjistit NULL</td><td><code>isNull()</code>, <code>isNotNull()</code></td></tr>
+  <tr><td>nahradit NULL výchozí hodnotou</td><td><code>F.coalesce(c1, c2, ...)</code> nebo <code>df.fillna({"col": 0})</code></td></tr>
+  <tr><td>zahodit řádky s NULL</td><td><code>df.dropna(how="any", subset=[...])</code> (<code>how="all"</code> = jen když jsou NULL všechny)</td></tr>
+  <tr><td>porovnat včetně NULL</td><td><code>eqNullSafe</code></td></tr>
+</table>
+<p>Agregace NULL <strong>přeskakují</strong>:</p>
+<pre><code>nums = spark.createDataFrame([(10,), (None,), (5,)], "qty int")
+nums.select(
+    F.sum("qty").alias("sum"),
+    F.count("*").alias("rows"),
+    F.count("qty").alias("non_null"),
+).show()</code></pre>
+<pre class="output">+---+----+--------+
+|sum|rows|non_null|
++---+----+--------+
+| 15|   3|       2|
++---+----+--------+</pre>
+<div class="box trap">
+  <strong class="title">Past: <code>dropna</code> bez <code>subset</code></strong>
+  <code>df.dropna()</code> zahodí řádek, který má NULL <em>v jakémkoliv</em> sloupci — i v nepovinném. Povinné sloupce vždy vyjmenuj
+  v <code>subset=[...]</code> (a prázdný seznam povinných sloupců proto při tvorbě kroku odmítni).
+</div>
+<div class="box trap">
+  <strong class="title">Past: prázdný řetězec není NULL</strong>
+  <code>""</code> a <code>"   "</code> jsou platné neprázdné hodnoty, <code>isNull()</code> je nechytí. CSV reader ale prázdné pole
+  načte jako NULL (výchozí <code>nullValue=""</code>); u JSON nebo ručně vytvořených dat tomu tak být nemusí.
+  Po <code>cast</code> na číslo se ale „prázdno“ stane NULL (sekce 9).
+</div>
+
+<h2>9. Decimal a <code>cast</code></h2>
+<h3>Proč Decimal, ne double</h3>
+<pre><code>print(0.1 + 0.2)
+from decimal import Decimal
+print(Decimal("0.1") + Decimal("0.2"))</code></pre>
+<pre class="output">0.30000000000000004
+0.3</pre>
+<p>Binární <code>float</code>/<code>double</code> nepřesně reprezentuje desetinná čísla. Peníze se proto drží v <code>decimal(p, s)</code>:
+<code>p</code> = celkem číslic, <code>s</code> = číslic za čárkou. <code>decimal(12,2)</code> pojme max. 10 číslic před čárkou
+(do 9 999 999 999,99).</p>
+<table>
+  <tr><th>Vstup (string)</th><th><code>try_cast("decimal(12,2)")</code></th><th>Proč</th></tr>
+  <tr><td><code>"12.50"</code></td><td><code>12.50</code></td><td>ok</td></tr>
+  <tr><td><code>"1.235"</code></td><td><code>1.24</code></td><td>zaokrouhlení half-up na 2 místa</td></tr>
+  <tr><td><code>"3,5"</code></td><td><code>NULL</code></td><td>desetinná <em>čárka</em> Spark nezná — nejdřív nahradit (<code>regexp_replace</code>)</td></tr>
+  <tr><td><code>"abc"</code>, <code>""</code></td><td><code>NULL</code></td><td>nejde převést</td></tr>
+  <tr><td><code>"12345678901.00"</code></td><td><code>NULL</code></td><td>11 číslic před čárkou — přetečení</td></tr>
+</table>
+<pre><code>raw = spark.createDataFrame([("12.50",), ("1.235",), ("abc",), ("",)], "v string")
+raw.select("v", F.col("v").try_cast("decimal(12,2)").alias("dec")).show()
+print(raw.select(F.col("v").try_cast("decimal(12,2)")).collect()[0][0])</code></pre>
+<pre class="output">+-----+-----+
+|    v|  dec|
++-----+-----+
+|12.50|12.50|
+|1.235| 1.24|
+|  abc| NULL|
+|     | NULL|
++-----+-----+
+Decimal('12.50')</pre>
+<p>V Pythonu přijde hodnota jako <code>decimal.Decimal</code>. V testech ji proto porovnávej s <code>Decimal("12.50")</code>,
+ne s <code>float</code>.</p>
+<h3>Úprava textu před castem</h3>
+<p>Text často potřebuje úklid dřív, než ho jde převést: oříznout mezery (<code>F.trim</code>), změnit znak
+(<code>F.regexp_replace(col, pattern, replacement)</code>). Obě funkce vracejí nový <code>Column</code>, takže je jde skládat do sebe:
+<code>F.trim(F.regexp_replace(F.col("x"), "-", "/"))</code>. Výsledek je pořád string — typ změní až <code>cast</code>.</p>
+<div class="box trap">
+  <strong class="title">Past: <code>cast("decimal")</code> bez parametrů</strong>
+  <code>decimal</code> bez <code>(p,s)</code> znamená <code>decimal(10,0)</code> — <strong>žádná desetinná místa</strong>, <code>12.50</code> se stane
+  <code>13</code>. Vždy uváděj <code>decimal(12,2)</code> nebo <code>DecimalType(12, 2)</code>.
+</div>
+<div class="box trap">
+  <strong class="title">Past: součet a změna přesnosti</strong>
+  <code>sum</code> nad <code>decimal(12,2)</code> vrací <code>decimal(22,2)</code> (Spark přidá 10 číslic), násobení dvou decimalů zvětší
+  přesnost i scale. Chceš-li stejný tvar jako na vstupu, po výpočtu znovu <code>cast</code>.
+</div>
+
+<h2>10. Dependency injection (DI) — „nevyráběj si závislosti sám, nech si je dát“</h2>
 <p>DI není framework ani knihovna. Je to jen pravidlo: objekt, který něco potřebuje (SparkSession, logger, hodiny,
 konfiguraci), to dostane <strong>parametrem</strong>, místo aby si to vytvořil.</p>
 <pre><code>from unittest.mock import MagicMock
@@ -77,9 +500,17 @@ print(spark.mock_calls)</code></pre>
   co mu předáš. Tomu se říká <em>testovatelnost</em>.
 </div>
 
-<h2>3. Transformace jako malé třídy</h2>
-<p>Konvence: každá transformace má metodu <code>transform(df) -&gt; DataFrame</code>. Konfigurace (název sloupce, typ,
-seznam povinných sloupců) jde do <code>__init__</code>.</p>
+<h2>11. Transformace jako malé třídy</h2>
+<p>Funkce s parametry (sekce 2–3) stačí, dokud je parametrů pár. Když má krok víc konfigurace (název sloupce, cílový typ,
+seznam povinných sloupců), je pohodlnější <strong>třída</strong>: konfiguraci nastavíš jednou v <code>__init__</code>, ověříš ji (fail-fast)
+a v <code>transform(df)</code> už jen děláš práci.</p>
+<table>
+  <tr><th>Co kam</th><th>Proč</th></tr>
+  <tr><td><code>__init__</code>: parametry, validace, <em>kopie</em> měnitelných argumentů</td><td>chyba v konfiguraci vyletí při sestavení pipeline, ne po hodině běhu</td></tr>
+  <tr><td><code>transform(df)</code>: čistá logika <code>DataFrame -&gt; DataFrame</code></td><td>testuješ jednou malou metodu</td></tr>
+  <tr><td>čistá Python pomocná funkce jako <code>@staticmethod</code></td><td>jde testovat bez Sparku (rychlé unit testy)</td></tr>
+</table>
+<p>Konvence: každá transformace má metodu <code>transform(df) -&gt; DataFrame</code>.</p>
 <pre><code>class DropIncompleteRows:
     def __init__(self, required_columns: list[str]) -> None:
         if not required_columns:
@@ -93,6 +524,15 @@ step = DropIncompleteRows(["id", "store"])
 clean = step.transform(raw_df)
 clean = raw_df.transform(step.transform)     # totéž přes DataFrame.transform</code></pre>
 
+<div class="box trap">
+  <strong class="title">Past: měnitelný argument bez kopie</strong>
+  <pre class="bad"><code>self._cols = cols            # drží odkaz na seznam volajícího</code></pre>
+  <pre class="good"><code>self._cols = list(cols)      # vlastní kopie</code></pre>
+  Když volající později udělá <code>cols.append("x")</code>, bez kopie se ti změní chování už vytvořeného kroku. Stejně u
+  <code>dict</code> (<code>dict(options)</code>) a u class-level výchozích hodnot: nikdy je neměň místo, kde je sdílí všechny instance
+  (slovník sloučíš do <em>nového</em> pomocí <code>{**a, **b}</code>).
+</div>
+
 <h3>Pipeline: výstup kroku N je vstup kroku N+1</h3>
 <pre><code>pipeline = TransformationPipeline([
     CleanColumnNames(),
@@ -101,8 +541,11 @@ clean = raw_df.transform(step.transform)     # totéž přes DataFrame.transform
     AddIngestionMetadata("landing", clock=lambda: datetime(2026, 12, 7, 8, 0, tzinfo=UTC)),
 ])
 result = pipeline.run(raw_df)</code></pre>
+<p>Pipeline je jen smyčka: <code>for step in steps: df = step.transform(df)</code>. Pořadí kroků je část logiky — např. převod
+na <code>decimal</code> musí přijít před kontrolou povinných hodnot, protože neplatná částka se teprve castem změní na NULL.
+Proto se pipeline testuje s <code>MagicMock</code> kroky: ověříš pořadí volání a předávání výstupů, bez Sparku.</p>
 
-<h2>4. <code>Protocol</code> — „rozhraní“ bez dědičnosti</h2>
+<h2>12. <code>Protocol</code> — „rozhraní“ bez dědičnosti</h2>
 <pre><code>from typing import Protocol
 
 class Transformation(Protocol):
@@ -111,8 +554,13 @@ class Transformation(Protocol):
 def run(steps: list[Transformation], df: DataFrame) -> DataFrame: ...</code></pre>
 <p>Každá třída s metodou <code>transform(df)</code> type checkerem „projde“ jako <code>Transformation</code>, i když z ní nedědí
 (duck typing: „když to kváká jako kachna…“). V lekci 04 uvidíš opak — <code>ABC</code>, kde se dědit <em>musí</em>.</p>
+<ul>
+  <li><code>Protocol</code> je určen <strong>pro type checker / IDE</strong>; za běhu Pythonu nic nevynucuje.</li>
+  <li><code>MagicMock</code> kroky v testu pipeline splní protokol automaticky — má jakoukoliv metodu.</li>
+  <li>Plná tabulka duck typing vs. ABC vs. Protocol je v <a href="04_inheritance_abc.html">lekci 04</a>.</li>
+</ul>
 
-<h2>5. <code>TYPE_CHECKING</code> — importy jen pro type hinty</h2>
+<h2>13. <code>TYPE_CHECKING</code> — importy jen pro type hinty</h2>
 <pre><code>from __future__ import annotations          # anotace se nevyhodnocují (jsou to stringy)
 from typing import TYPE_CHECKING
 
@@ -128,15 +576,43 @@ def transform(df: DataFrame) -> DataFrame:  # anotace fungují, import za běhu 
   (1) Rychlejší import modulu, (2) žádné cyklické importy mezi moduly, které se navzájem jen „zmiňují“ v typech,
   (3) jasný signál: „tenhle import je jen kvůli typům“. V produkčních repech to uvidíš často.
 </div>
+<table>
+  <tr><th>Situace</th><th>Stačí <code>TYPE_CHECKING</code>?</th></tr>
+  <tr><td>Typ jen v anotaci (<code>df: DataFrame</code>) + <code>from __future__ import annotations</code></td><td>ano</td></tr>
+  <tr><td><code>isinstance(x, DataFrame)</code>, vytvoření instance, dědění ze třídy</td><td>ne — potřebuješ skutečný import</td></tr>
+  <tr><td><code>F.col</code>, <code>DecimalType(12, 2)</code> (volané za běhu)</td><td>ne — běžný import nahoře</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Past: chybí <code>from __future__ import annotations</code></strong>
+  Bez něj se anotace vyhodnotí při definici funkce a <code>DataFrame</code> neexistuje:
+  <pre class="output">NameError: name 'DataFrame' is not defined</pre>
+  Alternativa: anotaci v uvozovkách (<code>"DataFrame"</code>). Naopak <code>F</code> a <code>DecimalType</code> do bloku
+  <code>if TYPE_CHECKING:</code> nedávej — za běhu by chyběly. Proto cvičení importuje <code>functions as F</code> normálně a
+  <code>DataFrame</code>/<code>SparkSession</code> pod <code>TYPE_CHECKING</code>.
+</div>
 
-<h2>6. Spark 4 + ANSI mód: <code>try_cast</code></h2>
+<h2>14. Spark 4 + ANSI mód: <code>try_cast</code></h2>
 <p>Ve Spark 4 (a v novějších Databricks Runtime) je <code>spark.sql.ansi.enabled = true</code>. Obyčejný
 <code>cast("abc" as decimal)</code> pak job <strong>shodí</strong>, místo aby vrátil NULL. Na špinavá data:</p>
-<pre><code>df.select(F.col("a").try_cast("int")).collect()   # a = "1", "x"</code></pre>
+<pre><code>df = spark.createDataFrame([("1",), ("x",)], "a string")
+df.select(F.col("a").try_cast("int")).collect()</code></pre>
 <pre class="output">[Row(a=1), Row(a=None)]</pre>
+<table>
+  <tr><th></th><th><code>cast</code></th><th><code>try_cast</code></th></tr>
+  <tr><td>špatná hodnota, ANSI zapnuto (Spark 4 default)</td><td>výjimka (<code>CAST_INVALID_INPUT</code>) při akci</td><td><code>NULL</code></td></tr>
+  <tr><td>špatná hodnota, ANSI vypnuto</td><td><code>NULL</code></td><td><code>NULL</code></td></tr>
+  <tr><td>vhodné pro</td><td>data, kde je chyba skutečně chyba (chceš pád)</td><td>špinavý vstup, kde chceš NULL a pak řádek vyřadit/ohlásit</td></tr>
+</table>
+<div class="box why">
+  <strong class="title">Proč to ovlivní návrh pipeline</strong>
+  S <code>try_cast</code> se špatné hodnoty nenápadně změní v NULL a odhalí je až <code>DropIncompleteRows</code> na povinném sloupci.
+  Pořadí „cast → kontrola NULL“ je tedy záměrné. Nechceš-li chybné řádky jen mlčky zahodit, spočítej je před dropem
+  (<code>count</code> před/po) a zaloguj.
+</div>
 <p>Pozor: CSV reader prázdné pole načte rovnou jako <code>NULL</code> (výchozí <code>nullValue=""</code>).</p>
 
-<h2>7. Testování DataFrame transformací</h2>
+<h2>15. Testování DataFrame transformací</h2>
+<p>Pyramida testů: čím níž, tím rychlejší a levnější. Co lze ověřit bez Sparku, ověř bez Sparku.</p>
 <table>
   <tr><th>Co testuješ</th><th>Čím</th><th>Rychlost</th></tr>
   <tr><td>Čistou Python logiku (<code>normalize_name</code>)</td><td>obyčejný pytest, bez Sparku</td><td>ms</td></tr>
@@ -152,6 +628,50 @@ def test_drop_incomplete_rows(m, spark: SparkSession) -> None:
     )
     result = m.DropIncompleteRows(["store"]).transform(df)
     assert [row.id for row in result.collect()] == ["T1"]</code></pre>
+<h3>Recept na test transformace (krok za krokem)</h3>
+<ol>
+  <li><strong>Arrange</strong> — vytvoř <em>malý</em> DataFrame s 3–5 řádky, které pokryjí každou větev: normální hodnota, NULL, prázdný
+  řetězec, okrajová hodnota.</li>
+  <li><strong>Act</strong> — zavolej <code>transform(df)</code>.</li>
+  <li><strong>Assert</strong> — <code>collect()</code>, převedený na obykálné Python hodnoty, a porovnej: <code>columns</code>, typ
+  (<code>schema["x"].dataType.simpleString()</code>) i hodnoty.</li>
+</ol>
+<pre><code>from decimal import Decimal
+
+df = spark.createDataFrame(
+    [("PRG", Decimal("10.00")), ("BRN", Decimal("5.50")), ("PRG", Decimal("2.25"))],
+    "store string, amount decimal(12,2)",           # schéma jako DDL string
+)
+result = my_aggregation(df)
+
+assert result.columns == ["store", "total"]           # názvy a pořadí sloupců
+assert result.schema["total"].dataType.simpleString() == "decimal(22,2)"
+assert [tuple(r) for r in result.orderBy("store").collect()] == [
+    ("BRN", Decimal("5.50")),
+    ("PRG", Decimal("12.25")),
+]</code></pre>
+<table>
+  <tr><th>Chyba v testu</th><th>Projův</th><th>Oprava</th></tr>
+  <tr><td>Spoléhání na pořadí řádků</td><td>test <em>obcas</em> failuje</td><td><code>orderBy(...)</code> nebo porovnání <code>sorted(...)</code> / množiny</td></tr>
+  <tr><td>Sloupec jen s <code>None</code> bez schématu</td><td><code>PySparkValueError: CANNOT_DETERMINE_TYPE</code></td><td>vždy zadej schéma (DDL string)</td></tr>
+  <tr><td>Porovnání <code>Decimal</code> s <code>float</code></td><td><code>Decimal("0.1") != 0.1</code></td><td>porovnávej s <code>Decimal("...")</code></td></tr>
+  <tr><td>Žádná akce</td><td>test projde i při chybě</td><td><code>collect()</code> + assert</td></tr>
+  <tr><td>Velký vstup</td><td>pomalý test, nepřehledný</td><td>minimální data pro každý případ</td></tr>
+  <tr><td><code>datetime.now()</code> v transformaci</td><td>nedeterministický test</td><td>injektované <code>clock</code></td></tr>
+</table>
+<h3>Testování s injektovanými hodinami</h3>
+<pre><code>from datetime import UTC, datetime
+from unittest.mock import MagicMock
+
+fixed = datetime(2026, 12, 7, 10, 0, 0, tzinfo=UTC)
+clock = MagicMock(return_value=fixed)         # místo datetime.now
+# ... krok(clock=clock).transform(df) ...
+clock.assert_called_once_with()               # hodiny zavolány právě 1× (ne 1× na řádek)</code></pre>
+<div class="box why">
+  <strong class="title">Proč „1× a ne na řádek“</strong>
+  Hodnotu času spočítáš <em>před</em> <code>withColumn</code> a do Sparku ji posíláš jako <code>F.lit(...)</code>. Pak mají všechny řádky
+  stejný čas; Spark kvůli lazy evaluation nevolá tvoji Python funkci pro každý řádek.
+</div>
 <div class="box trap">
   <strong class="title">Lokální Spark na Windows</strong>
   Bez <code>winutils.exe</code>/<code>hadoop.dll</code> umí Spark číst jednotlivé soubory, ale nevylistuje adresář
@@ -159,13 +679,30 @@ def test_drop_incomplete_rows(m, spark: SparkSession) -> None:
   Na Databricks tenhle problém není.
 </div>
 
+<h2>16. Typické chyby — rychlý přehled</h2>
+<table>
+  <tr><th>Chyba</th><th>Příčina</th><th>Oprava</th></tr>
+  <tr><td><code>CANNOT_CONVERT_COLUMN_INTO_BOOL</code></td><td><code>and</code>/<code>or</code>/<code>not</code> nebo chybějící závorky u <code>&amp;</code>, <code>|</code></td><td><code>(a) &amp; (b)</code>, <code>~(a)</code></td></tr>
+  <tr><td>výsledek se „nezměnil“</td><td>zahozený návrat transformace</td><td><code>df = df.withColumn(...)</code>, <code>return</code></td></tr>
+  <tr><td><code>filter(col == None)</code> nic nevrátí</td><td><code>NULL = NULL</code> je NULL</td><td><code>isNull()</code></td></tr>
+  <tr><td>řádky s NULL „zmizely“ z <code>filter(~...)</code></td><td><code>NOT NULL</code> = NULL</td><td>explicitně ošetři NULL</td></tr>
+  <tr><td><code>CAST_INVALID_INPUT</code></td><td>ANSI mód + obyčejný <code>cast</code></td><td><code>try_cast</code></td></tr>
+  <tr><td>částky bez desetinných míst</td><td><code>cast("decimal")</code> bez <code>(p,s)</code></td><td><code>decimal(12,2)</code></td></tr>
+  <tr><td><code>NameError: DataFrame</code></td><td>import pod <code>TYPE_CHECKING</code> bez <code>from __future__ import annotations</code></td><td>přidat future import</td></tr>
+  <tr><td>test mimo skutečnost</td><td>žádná akce</td><td><code>collect()</code> + <code>assert</code></td></tr>
+  <tr><td>test je závislý na pořadí řádků</td><td>Spark pořadí negarantuje</td><td><code>orderBy</code> / <code>sorted</code></td></tr>
+  <tr><td>test spadne po změně seznamu u volajícího</td><td>uložen odkaz, ne kopie</td><td><code>list(...)</code>, <code>dict(...)</code></td></tr>
+</table>
+
 <h2>Shrnutí pro cvičení</h2>
 <ul>
-  <li><code>SalesReader</code> — uložit injektovanou session, sloučit options, <code>read.options(**o).csv(path)</code>.</li>
-  <li><code>CleanColumnNames</code> — <code>@staticmethod</code> s regexem + <code>df.toDF(*names)</code>.</li>
-  <li><code>CastAmount</code>, <code>DropIncompleteRows</code>, <code>AddIngestionMetadata</code> — konfigurace v <code>__init__</code>, logika v <code>transform</code>.</li>
-  <li><code>TransformationPipeline</code> — <code>for</code> cyklus; test ověřuje pořadí přes <code>MagicMock</code>.</li>
-  <li><code>revenue_by_store</code> — <code>groupBy().agg().orderBy()</code>.</li>
+  <li><code>SalesReader</code> — uložit injektovanou session, sloučit options (<code>{**a, **b}</code>, pozor na <code>None</code>), <code>read.options(**o).csv(path)</code>; <code>options</code> vrací kopii (sekce 10, 11).</li>
+  <li><code>CleanColumnNames</code> — <code>@staticmethod</code> s regexem + <code>df.toDF(*names)</code> (sekce 7, 11).</li>
+  <li><code>CastAmount</code> — úklid textu (<code>trim</code>, <code>regexp_replace</code>) a <code>try_cast</code> na <code>decimal(p,s)</code> (sekce 9, 14).</li>
+  <li><code>DropIncompleteRows</code> — validace + kopie seznamu v <code>__init__</code>, <code>dropna(how="any", subset=...)</code> (sekce 8, 11).</li>
+  <li><code>AddIngestionMetadata</code> — <code>F.lit</code>, hodiny zavolat jednou před <code>withColumn</code> (sekce 7, 15).</li>
+  <li><code>TransformationPipeline</code> — <code>for</code> cyklus, kopie seznamu kroků, prázdná pipeline vrátí vstup (sekce 5, 11, 12).</li>
+  <li><code>revenue_by_store</code> — <code>groupBy().agg().orderBy()</code> s aliasy (sekce 8, 9).</li>
 </ul>
 
 <footer class="next"><a href="02_classes_dataclasses.html">← 02 Třídy &amp; dataclassy</a><a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC →</a></footer>

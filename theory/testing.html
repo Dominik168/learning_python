@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Testování — learning_vigre</title>
+<title>Testování — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,8 +22,45 @@
 <h1>Testování: pytest + unittest.mock</h1>
 <p class="subtitle">Průřezové téma — čti průběžně. Všechny testy v <code>tests/</code> jsou živé příklady.</p>
 
+<h2>Jednoduše: o co tu jde</h2>
+<p>Test je malý program, který automaticky zkontroluje, že tvůj kód dělá to, co má. Místo ručního koukání na výstup napíšeš „pro tento vstup čekám tento výsledek“ a počítač to ověří za tebe.
+Po každé úpravě kódu testy pustíš a za pár sekund víš, jestli jsi něco nerozbil. Data engineer to potřebuje, protože noční job nikdo nehlídá a chybu v datech je potom těžké dohledat.
+Tahle stránka ukazuje nástroj <code>pytest</code>, falešné objekty (mocky) a automatické spouštění testů na GitHubu.</p>
+<table>
+  <tr><th>Pojem</th><th>Co to je</th><th>Přirovnání</th></tr>
+  <tr><td>test</td><td>funkce, která ověří chování kódu</td><td>automatická kontrola, jako kontrolka v autě</td></tr>
+  <tr><td><code>assert</code></td><td>tvrzení „tohle musí platit“</td><td>kontrolor, který zastaví linku, když se něco nezdá</td></tr>
+  <tr><td>fixture</td><td>funkce, která připraví, co test potřebuje</td><td>kuchař, který nakrájí suroviny, než začneš vařit</td></tr>
+  <tr><td>mock</td><td>falešný objekt, který jen zaznamenává volání</td><td>figurína při zkoušce, místo skutečného herce</td></tr>
+  <tr><td><code>patch</code></td><td>dočasná výměna skutečné věci za mock</td><td>půjčíš si kulisu a po představení ji vrátíš</td></tr>
+  <tr><td>parametrizace</td><td>jeden test spuštěný s více vstupy</td><td>stejná zkouška pro více žáků</td></tr>
+  <tr><td>coverage</td><td>kolik řádků kódu testy navštívily</td><td>mapa, která ukazuje, kam jsi nešel</td></tr>
+  <tr><td>CI</td><td>automatické spouštění testů po každém pushi</td><td>vrátný, který pustí dál jen zkontrolovaný kód</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Čti nejdřív „Proč vůbec testovat“ a kapitoly 1 až 3 (první test, čtení výstupu, názvy). Pak kapitolu 4 (<code>assert</code>) a 5 (fixtures).
+  Mocky a <code>patch</code> (8 až 10), TDD (13), coverage (15) a GitHub Actions (16) můžeš na první čtení přeskočit; vrať se k nim, až budeš mít napsaných pár prvních testů.
+</div>
+
+<h2>Proč vůbec testovat</h2>
+<p>V notebooku „testuješ“ tak, že pustíš buňku a podíváš se na výstup. U jobu, který se spouští každou noc a mění se
+čtyřmi lidmi, to nestačí: nikdo si nepamatuje, co všechno má fungovat. <strong>Test je spustitelná poznámka „takhle to má
+fungovat“</strong>. Po každé změně ji pustíš za sekundy a okamžitě víš, jestli jsi něco nerozbil.</p>
+<table>
+  <tr><th>V notebooku</th><th>S pytestem</th></tr>
+  <tr><td>spustím buňku a podívám se</td><td>test porovná výstup za mě (<code>assert</code>)</td></tr>
+  <tr><td>ověřím jednou, pak zapomenu</td><td>test běží při každé změně a v CI</td></tr>
+  <tr><td><code>display(df)</code></td><td>test na malých datech s očekávaným výsledkem</td></tr>
+  <tr><td>„u mě to funguje“</td><td>stejné testy pustí i GitHub Actions na čistém stroji</td></tr>
+</table>
+
 <h2>1. pytest za 2 minuty</h2>
+<p>Tři pravidla, která stačí na začátek: (1) soubor se jmenuje <code>test_*.py</code>, (2) funkce se jmenuje <code>test_*</code>,
+(3) ověření píšeš obyčejným <code>assert</code>. pytest sám najde všechny takové funkce, spustí je a vypíše, co prošlo.</p>
 <pre><code># tests/test_example.py   ← soubor test_*.py, funkce test_*
+import pytest
+
 def add(a: int, b: int) -> int:
     return a + b
 
@@ -44,7 +81,110 @@ def test_raises() -> None:
   <tr><td><code>pytest -s</code></td><td>nezachytávat stdout (uvidíš případné printy při ladění)</td></tr>
 </table>
 
-<h2>2. Fixtures — příprava a úklid</h2>
+<h2>2. Jak číst výstup pytestu</h2>
+<p>Úspěšný běh s <code>-v</code>:</p>
+<pre><code>pytest tests/test_example.py -v</code></pre>
+<pre class="output">============================= test session starts =============================
+platform win32 -- Python 3.12.x, pytest-8.x.x, pluggy-1.x.x
+rootdir: C:\Github\Projects\learning_python
+configfile: pyproject.toml
+collected 2 items
+
+tests/test_example.py::test_add PASSED                                   [ 50%]
+tests/test_example.py::test_raises PASSED                                [100%]
+
+============================== 2 passed in 0.02s ==============================</pre>
+<p>Co znamenají řádky: <code>rootdir</code>/<code>configfile</code> = kde pytest našel nastavení (<code>pyproject.toml</code>),
+<code>collected N items</code> = kolik testů našel. Bez <code>-v</code> je každý test jen znak:</p>
+<table>
+  <tr><th>Znak / stav</th><th>Význam</th></tr>
+  <tr><td><code>.</code> / <code>PASSED</code></td><td>test prošel</td></tr>
+  <tr><td><code>F</code> / <code>FAILED</code></td><td><code>assert</code> neplatí (nebo vyletěla výjimka v těle testu) — <strong>chyba kódu nebo testu</strong></td></tr>
+  <tr><td><code>E</code> / <code>ERROR</code></td><td>spadla <em>fixture</em> nebo import, test se ani nespustil — <strong>chyba přípravy</strong></td></tr>
+  <tr><td><code>s</code> / <code>SKIPPED</code></td><td>přeskočeno (<code>skip</code>, <code>skipif</code>)</td></tr>
+  <tr><td><code>x</code> / <code>XFAIL</code></td><td>očekávaný pád (<code>xfail</code>)</td></tr>
+</table>
+<p>Selhání:</p>
+<pre><code>def test_add_fail() -&gt; None:
+    result = add(2, 2)
+    assert result == 5</code></pre>
+<pre class="output">================================== FAILURES ===================================
+________________________________ test_add_fail ________________________________
+
+    def test_add_fail() -> None:
+        result = add(2, 2)
+&gt;       assert result == 5
+E       assert 4 == 5
+
+tests\test_example.py:12: AssertionError
+=========================== short test summary info ===========================
+FAILED tests/test_example.py::test_add_fail - assert 4 == 5
+========================= 1 failed, 1 passed in 0.03s =========================</pre>
+<p>Čti odspodu nahoru:</p>
+<ol>
+  <li><strong>Souhrn</strong> (<code>short test summary info</code>): které testy a proč. Přesně tento řádek vložíš do <code>-k</code>.</li>
+  <li><strong>Řádek <code>&gt;</code></strong> označuje příkaz, na kterém test spadl; <code>E</code> řádky pod ním říkají proč.</li>
+  <li><strong>Poslední řádek <code>tests\test_example.py:12</code></strong> je místo selhání (soubor:řádek).</li>
+</ol>
+<p>U složitějších objektů pytest ukáže <em>rozdíl</em>:</p>
+<pre class="output">E       AssertionError: assert {'a': 1, 'b': 2} == {'a': 1, 'b': 3}
+E         Omitting 1 identical items, use -vv to show
+E         Differing items:
+E         {'b': 2} != {'b': 3}</pre>
+<div class="box tip">
+  <strong class="title">Co dělat, když test spadne</strong>
+  Pusť jen ten jeden: <code>pytest path/test_x.py::test_add_fail -x -vv</code>. <code>-vv</code> ukáže plné rozdíly, <code>-s</code> nepotlačí
+  výstup, <code>--lf</code> spustí znovu jen poslední neúspěšné. Rozhodni: je chyba v kódu, nebo test očekává špatnou věc?
+</div>
+
+<h2>3. Pojmenování a struktura testů</h2>
+<table>
+  <tr><th>Co</th><th>Pravidlo</th><th>Příklad</th></tr>
+  <tr><td>Soubor</td><td><code>test_&lt;modul&gt;.py</code>, zrcadlí strukturu <code>src/</code></td><td><code>tests/unit/test_05_timezones.py</code></td></tr>
+  <tr><td>Funkce</td><td><code>test_&lt;co&gt;_&lt;situace&gt;</code> — název čteš jako větu</td><td><code>test_make_aware_rejects_aware_input</code></td></tr>
+  <tr><td>Třída (volitelná)</td><td><code>Test&lt;Co&gt;</code>, bez <code>__init__</code></td><td><code>class TestRecordProcessor:</code></td></tr>
+  <tr><td>Konvence týmu (DP)</td><td><code>test__&lt;method&gt;_&lt;scenario&gt;</code></td><td><code>test__normalize_datetime_columns_adds_utc</code></td></tr>
+  <tr><td>Adresáře</td><td><code>tests/unit/</code>, <code>tests/integration/</code></td><td>viz kap. 14</td></tr>
+</table>
+<div class="box why">
+  <strong class="title">Dobrý název = první nápověda při selhání</strong>
+  V CI uvidíš jen <code>FAILED tests/unit/test_x.py::test_load_skips_empty_amount</code>. Z názvu musí být jasné, co se rozbilo,
+  ještě než otevřeš kód. Jeden test = jedna věc (jeden důvod, proč může spadnout).
+</div>
+<div class="box trap">
+  <strong class="title">Zrada: test, který se nespustí</strong>
+  Funkce <code>check_add()</code> nebo soubor <code>add_test.py</code> pytest <em>ignoruje</em> — žádná chyba, jen <code>collected 0 items</code>.
+  Dva testy se stejným jménem v jednom souboru: druhý přepíše první a první se nikdy nespustí.
+</div>
+
+<h2>4. <code>assert</code>, <code>pytest.raises</code>, <code>approx</code></h2>
+<table>
+  <tr><th>Potřebuji ověřit</th><th>Zápis</th></tr>
+  <tr><td>rovnost / vlastnost</td><td><code>assert result == expected</code>, <code>assert "x" in result</code>, <code>assert result is None</code></td></tr>
+  <tr><td>výjimka</td><td><code>with pytest.raises(ValueError, match="empty"):</code></td></tr>
+  <tr><td>desetinná čísla</td><td><code>assert result == pytest.approx(0.3)</code></td></tr>
+  <tr><td>výstup je „nic“</td><td><code>assert result == []</code> (ne <code>assert not result</code> — to projde i pro <code>None</code>)</td></tr>
+</table>
+<pre><code>def test_floats() -&gt; None:
+    assert 0.1 + 0.2 == pytest.approx(0.3)      # bez approx by test spadl: 0.1 + 0.2 = 0.30000000000000004
+
+def test_raises_message() -&gt; None:
+    with pytest.raises(ValueError, match="empty"):
+        raise ValueError("name must not be empty")</code></pre>
+<p>Kdyby zpráva výjimky neobsahovala <code>empty</code> (např. <code>"name is missing"</code>), test selže — <code>match</code> hledá
+regulární výraz v textu výjimky:</p>
+<pre class="output">E       AssertionError: Regex pattern did not match.
+E        Regex: 'empty'
+E        Input: 'name is missing'</pre>
+<div class="box trap">
+  <strong class="title">Zrada</strong>
+  <code>pytest.raises(Exception)</code> je příliš široké — projde i na chybu v testu samotném. Piš konkrétní typ a <code>match</code>.
+  A <code>assert (cond, "zpráva")</code> (n-tice v závorkách) je <em>vždy pravdivé</em> — zprávu piš <code>assert cond, "zpráva"</code>.
+</div>
+
+<h2>5. Fixtures — příprava a úklid</h2>
+<p>Fixture je funkce, která připraví něco, co test potřebuje (data, soubor, Spark session). Test o ni „požádá“ tím,
+že ji napíše jako <em>parametr</em> — pytest ji sám zavolá a výsledek předá.</p>
 <pre><code>@pytest.fixture
 def csv_file(tmp_path: Path) -> Path:      # tmp_path = vestavěná fixture, dočasný adresář
     path = tmp_path / "sales.csv"
@@ -66,6 +206,24 @@ def spark() -> Iterator[SparkSession]:
     yield session          # tady běží testy
     session.stop()         # úklid po všech testech</code></pre>
 <p>Fixtures sdílené více soubory patří do <code>conftest.py</code> (pytest ho načte automaticky, neimportuje se).</p>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Fixture je kuchař, který připraví suroviny dřív, než začneš vařit. Test si řekne jen „potřebuji nakrájenou cibuli“ (napíše její jméno jako parametr) a pytest mu ji připraví.
+  <pre><code>import pytest
+
+@pytest.fixture
+def cibule() -&gt; list[str]:
+    return ["kolecko", "kolecko"]
+
+def test_pocet(cibule: list[str]) -&gt; None:
+    assert len(cibule) == 2</code></pre>
+</div>
+<div class="box why">
+  <strong class="title"><code>conftest.py</code> v tomto repu</strong>
+  <code>tests/conftest.py</code> definuje <code>spark</code> (jedna lokální SparkSession pro celý běh, <code>scope="session"</code>, session
+  zóna UTC) a <code>make_df</code> (továrna malých DataFrameů). Platnost: <code>conftest.py</code> platí pro svůj adresář a vše pod ním,
+  takže každý test v <code>tests/</code> si o <code>spark</code> může jen říct parametrem. Start JVM trvá sekundy — proto jedna sdílená session.
+</div>
 <table>
   <tr><th>Vestavěná fixture</th><th>K čemu</th></tr>
   <tr><td><code>tmp_path</code></td><td>dočasný adresář (<code>pathlib.Path</code>)</td></tr>
@@ -74,7 +232,38 @@ def spark() -> Iterator[SparkSession]:
   <tr><td><code>capsys</code></td><td>zachycení stdout/stderr (test „nikdy nepiš print“)</td></tr>
 </table>
 
-<h2>3. Parametrizace — jeden test, víc případů</h2>
+<h3><code>tmp_path</code> a <code>monkeypatch</code> v praxi</h3>
+<pre><code>import os
+
+def get_env() -&gt; str:
+    return os.environ.get("APP_ENV", "dev")
+
+def test_get_env_default(monkeypatch: pytest.MonkeyPatch) -&gt; None:
+    monkeypatch.delenv("APP_ENV", raising=False)
+    assert get_env() == "dev"
+
+def test_get_env_prod(monkeypatch: pytest.MonkeyPatch) -&gt; None:
+    monkeypatch.setenv("APP_ENV", "prod")          # po testu se vrátí původní hodnota
+    assert get_env() == "prod"
+
+def test_writes_file(tmp_path: Path) -&gt; None:
+    target = tmp_path / "out.txt"                  # nový prázdný adresář pro každý test
+    target.write_text("x", encoding="utf-8")
+    assert target.read_text(encoding="utf-8") == "x"</code></pre>
+<table>
+  <tr><th><code>monkeypatch</code></th><th>Co dělá (vždy se po testu vrátí)</th></tr>
+  <tr><td><code>setenv("X", "1")</code> / <code>delenv("X", raising=False)</code></td><td>env proměnné</td></tr>
+  <tr><td><code>setattr(obj, "name", value)</code></td><td>atribut objektu / modulu</td></tr>
+  <tr><td><code>setitem(d, "k", v)</code></td><td>položka slovníku</td></tr>
+  <tr><td><code>chdir(tmp_path)</code></td><td>aktuální adresář</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Zrada: sdílený stav</strong>
+  Test, který mění <code>os.environ</code> přímo (místo <code>monkeypatch</code>), ovlivní další testy a spadnou až „někdy“ podle pořadí.
+  Test nikdy nesmí záviset na tom, že běžel jiný test před ním.
+</div>
+
+<h2>6. Parametrizace — jeden test, víc případů</h2>
 <pre><code>@pytest.mark.parametrize(
     ("raw", "expected"),
     [
@@ -85,9 +274,30 @@ def spark() -> Iterator[SparkSession]:
 )
 def test_safe_to_decimal(raw: str, expected: Decimal | None) -> None:
     assert safe_to_decimal(raw) == expected</code></pre>
-<p>V reportu je každý případ samostatný test: <code>test_safe_to_decimal[12.5-expected0]</code>.</p>
+<p>V reportu je každý případ samostatný test: <code>test_safe_to_decimal[12.5-expected0]</code>. Jeden případ může selhat, ostatní poběží dál:</p>
+<pre class="output">tests/test_example.py::test_add_param[1-1-2] PASSED
+tests/test_example.py::test_add_param[2-2-5] FAILED
+tests/test_example.py::test_add_param[0-0-0] PASSED</pre>
+<p>Číselné ID jde přepsat: <code>pytest.param(..., id="empty_string")</code>. Parametrizace je ideální pro tabulku „vstup → očekávaný výstup“
+(viz případy DST v <code>tests/unit/test_05_timezones.py</code>).</p>
 
-<h2>4. <code>MagicMock</code> — falešný objekt, který si všechno pamatuje</h2>
+<h2>7. Značky (<code>mark</code>)</h2>
+<p>Značka je štítek na testu, podle kterého se dá filtrovat. Vlastní značky se registruj v <code>pyproject.toml</code> (v repu: <code>spark</code>, <code>integration</code>).</p>
+<table>
+  <tr><th>Značka</th><th>Účel</th><th>Spuštění</th></tr>
+  <tr><td><code>@pytest.mark.spark</code></td><td>test potřebuje Spark (pomalý start)</td><td><code>pytest -m spark</code>, <code>pytest -m "not spark"</code></td></tr>
+  <tr><td><code>@pytest.mark.skip(reason="...")</code></td><td>trvale přeskočit</td><td>zobrazí se v <code>-rs</code></td></tr>
+  <tr><td><code>@pytest.mark.skipif(cond, reason="...")</code></td><td>přeskočit podle podmínky (OS, verze)</td><td>—</td></tr>
+  <tr><td><code>@pytest.mark.xfail(reason="...")</code></td><td>známá chyba; pád není chyba</td><td>když projde → <code>XPASS</code></td></tr>
+  <tr><td><code>@pytest.mark.parametrize</code></td><td>viz kap. 6</td><td>—</td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Zrada: překlep ve značce</strong>
+  Neregistrovaná značka (<code>@pytest.mark.sprak</code>) jen vyhodí varování <code>PytestUnknownMarkWarning</code> a filtr nic nenajde.
+  <code>--strict-markers</code> z toho udělá chybu.
+</div>
+
+<h2>8. <code>MagicMock</code> — falešný objekt, který si všechno pamatuje</h2>
 <pre><code>from unittest.mock import MagicMock, call
 
 m = MagicMock(return_value=42)
@@ -111,7 +321,27 @@ spark.read.options.assert_called_once_with(header="true")</code></pre>
   <tr><td><code>MagicMock(spec=Trida)</code></td><td>mock má jen atributy skutečné třídy (chrání před překlepy)</td></tr>
 </table>
 
-<h2>5. <code>patch</code> — dočasně vyměnit něco, co nejde injektovat</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno: mock</strong>
+  Mock je figurína při zkoušce: nahradí skutečného herce (třeba databázi nebo Spark), ničemu se nevěnuje a jen si pamatuje, co jsi po ní chtěl. Pak zkontroluješ, jestli jsi zavolal správné věci.
+  <pre><code>from unittest.mock import MagicMock
+
+logger = MagicMock()
+logger.info("Loaded %d rows", 3)
+logger.info.assert_called_once_with("Loaded %d rows", 3)</code></pre>
+</div>
+
+<h2>9. <code>patch</code> — dočasně vyměnit něco, co nejde injektovat</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno: patch</strong>
+  <code>patch</code> je půjčená kulisa: na dobu bloku <code>with</code> vymění skutečnou věc za mock a po skončení ji vrátí zpět. Hodí se třeba pro hodiny, abys v testu měl pevný čas.
+  <pre><code>from unittest.mock import patch
+import os
+
+with patch.dict(os.environ, {"APP_ENV": "prod"}):
+    print(os.environ["APP_ENV"])   # prod
+print(os.environ.get("APP_ENV"))   # původní hodnota (nebo None)</code></pre>
+</div>
 <pre><code>from unittest.mock import patch
 
 with patch.object(BaseExtractor, "transform", autospec=True, side_effect=BaseExtractor.transform) as spy:
@@ -125,7 +355,24 @@ spy.assert_called_once()</code></pre>
   signál, že kód by šel napsat lépe s DI.
 </div>
 
-<h2>6. Co mockovat a co ne</h2>
+<h3>Patchuj tam, kde se jméno <em>používá</em></h3>
+<pre><code># pipeline/clock.py
+from datetime import UTC, datetime
+
+def stamp() -&gt; str:
+    return datetime.now(UTC).isoformat()
+
+# test
+from unittest.mock import patch
+
+def test_stamp_uses_now() -&gt; None:
+    with patch("pipeline.clock.datetime") as fake:             # NE "datetime.datetime"
+        fake.now.return_value = datetime(2026, 7, 1, 10, 0, tzinfo=UTC)
+        assert stamp() == "2026-07-01T10:00:00+00:00"</code></pre>
+<p><code>patch</code> mění jméno v <em>modulu, který ho používá</em> (<code>pipeline.clock.datetime</code>), ne tam, kde bylo původně definováno.
+Po opuštění <code>with</code> se původní hodnota vrátí sama.</p>
+
+<h2>10. Co mockovat a co ne</h2>
 <table>
   <tr><th>Mockuj</th><th>Nemockuj</th></tr>
   <tr><td>Hranice systému: síť, Spark session v unit testech, hodiny, logger, souborový systém (nebo použij <code>tmp_path</code>)</td><td>Testovaný objekt samotný</td></tr>
@@ -133,7 +380,7 @@ spy.assert_called_once()</code></pre>
   <tr><td>Spolupracovníky, u kterých ověřuješ <em>interakci</em> (pořadí kroků)</td><td>DataFrame logiku — tu ověř na lokální SparkSession se skutečnými daty</td></tr>
 </table>
 
-<h2>7. Struktura testu: Arrange – Act – Assert</h2>
+<h2>11. Struktura testu: Arrange – Act – Assert</h2>
 <pre><code>def test_sales_reader_uses_injected_session(m) -> None:
     # Arrange
     spark = MagicMock()
@@ -145,6 +392,178 @@ spy.assert_called_once()</code></pre>
     # Assert
     spark.read.options.assert_called_once_with(header="true", delimiter=";")
     assert result is spark.read.options.return_value.csv.return_value</code></pre>
+
+<h2>12. Logy a výstup: <code>caplog</code>, <code>capsys</code></h2>
+<table>
+  <tr><th>Fixture</th><th>Zachytí</th><th>Příklad</th></tr>
+  <tr><td><code>caplog</code></td><td>záznamy z <code>logging</code></td><td><code>assert "Skipping record T2" in caplog.text</code></td></tr>
+  <tr><td><code>capsys</code></td><td>stdout / stderr</td><td><code>assert capsys.readouterr().out == ""</code> (nikdy <code>print</code>)</td></tr>
+</table>
+<pre><code>def test_warns_on_empty_amount(caplog: pytest.LogCaptureFixture) -&gt; None:
+    with caplog.at_level(logging.WARNING):
+        process([{"transaction_id": "T2", "amount": ""}])
+    assert caplog.messages == ["Skipping record T2: missing amount"]</code></pre>
+<p>Podrobněji v <a href="06_logging.html">lekci 06 Logging</a> (vč. zrad s <code>propagate</code>).</p>
+
+<h2>13. TDD — test před implementací</h2>
+<p>Cyklus <strong>red → green → refactor</strong>: napíšeš test, který selhává (red), nejjednodušší kód, který ho splní (green),
+a teprve potom kód zpřehledníš (refactor) — testy tě chrání. <strong>Cvičení v tomto repu jsou přesně stav „red“:</strong>
+<code>cviceni.py</code> má těla <code>raise NotImplementedError</code> a ty ješ do zelené.</p>
+<table>
+  <tr><th>Krok</th><th>Co děláš</th><th>Výsledek</th></tr>
+  <tr><td>1. Red</td><td>Napíšeš test pro jednu malýu vlastnost; funkce je zatím kostra.</td><td><code>FAILED</code></td></tr>
+  <tr><td>2. Green</td><td>Napíšeš minimum, co test splní.</td><td><code>PASSED</code></td></tr>
+  <tr><td>3. Další test</td><td>Přidáš hraniční případ (prázdný vstup, chyba).</td><td><code>FAILED</code> → uprav</td></tr>
+  <tr><td>4. Refactor</td><td>Úpravy kódu bez změny chování; testy zůstávají zelené.</td><td><code>PASSED</code></td></tr>
+</table>
+<pre><code># 1. test (red)
+def test_clean_name_strips_spaces() -&gt; None:
+    assert clean_name("  Ann ") == "Ann"
+
+def clean_name(name: str) -&gt; str:
+    raise NotImplementedError("clean_name")</code></pre>
+<pre class="output">E       NotImplementedError: clean_name
+FAILED tests/test_names.py::test_clean_name_strips_spaces - NotImplementedError: clean_name</pre>
+<pre><code># 2. minimum pro zelenou
+def clean_name(name: str) -&gt; str:
+    return name.strip()
+
+# 3. další test — první verze ho nesplní, takže se kód rozšíří
+def test_clean_name_rejects_empty() -&gt; None:
+    with pytest.raises(ValueError, match="empty"):
+        clean_name("   ")</code></pre>
+<pre class="output">E       Failed: DID NOT RAISE &lt;class 'ValueError'&gt;</pre>
+<div class="box why">
+  <strong class="title">Proč to dělat</strong>
+  Test napsaný dřív tě nutí nejdřív přemýšlet o <em>zadání</em> (co má funkce vrátit pro prázdný vstup?) a navrhnout rozhraní
+  (co funkce přijímá a vrací), ještě než se pustíš do kódu. Zároveň máš hned sadu testů, která hlídá pozdější změny.
+</div>
+
+<h2>14. Unit vs integration testy</h2>
+<table>
+  <tr><th></th><th>Unit</th><th>Integration</th></tr>
+  <tr><td>Co testuje</td><td>jednu funkci/třídu izolovaně</td><td>spolupráci více částí (loader + Spark + soubory)</td></tr>
+  <tr><td>Závislosti</td><td>mocky, malá data v paměti</td><td>skutečná lokální SparkSession, <code>tmp_path</code> soubory</td></tr>
+  <tr><td>Rychlost</td><td>milisekundy</td><td>sekundy</td></tr>
+  <tr><td>Kdy spadne</td><td>chyba v jedné jednotce → jasné, kde</td><td>nesedí spojení částí → je třeba hledat</td></tr>
+  <tr><td>V repu</td><td><code>tests/unit/</code></td><td><code>tests/integration/</code> (značka <code>integration</code>)</td></tr>
+  <tr><td>Počet</td><td>hodně (základ pyramidy)</td><td>méně, jen klíčové toky</td></tr>
+</table>
+<div class="box spark">
+  <strong class="title">Spark: kde je hranice</strong>
+  Test třídy s <code>MagicMock</code> SparkSession ověří, že zavoláš správné API. Test s lokální session a <code>make_df</code> ověří,
+  že transformace dává správná <em>data</em>. Logiku DataFrame transformací proto testuj na lokální session — na mocku o ní nic nezjistíš.
+</div>
+
+<h2>15. Coverage — kolik kódu testy zasahí</h2>
+<p>Coverage měří, které řádky kódu se během testů provedly. Potřebuje plugin <code>pytest-cov</code>
+(<code>pip install pytest-cov</code>; v <code>dev</code> závislostech tohoto repa zatím není).</p>
+<pre><code>pytest --cov=src --cov-report=term-missing</code></pre>
+<pre class="output">Name                           Stmts   Miss  Cover   Missing
+------------------------------------------------------------
+src/05_timezones/reseni.py        40      3    92%   58-60
+src/06_logging/reseni.py          55      0   100%
+------------------------------------------------------------
+TOTAL                             95      3    97%</pre>
+<p>Sloupec <code>Missing</code> ukazuje řádky, které žádný test nenavštívil. <code>--cov-fail-under=80</code> shodí běh pod 80 % (cíl pro nový kód).</p>
+<div class="box trap">
+  <strong class="title">Zrada</strong>
+  100% coverage neznamená správný kód — test bez <code>assert</code> řádek „navštíví“, ale nic neověří. Coverage ukazuje, co <em>není</em> testováno,
+  ne to, že je vše testováno dobře.
+</div>
+
+<h2>16. Základy GitHub Actions CI</h2>
+<p><strong>CI</strong> (continuous integration) = po každém pushi / pull requestu spustí GitHub testy na čistém stroji. Zabrání vĜtu
+„u mě to funguje“: kdokoli nahraje rozbitý kód, ví se to hned. Workflow je YAML soubor v <code>.github/workflows/</code>.
+V tomto repu <code>.github/workflows/ci.yml</code>:</p>
+<pre><code>name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: pip install -e ".[dev]"
+      - run: black --check src tests
+      - run: isort --check src tests
+      # Jen referencni testy; cviceni (tests/exercises) schvalne nejsou v CI.
+      - run: pytest</code></pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  GitHub Actions je robot-kontrolor. Při každém pushi si vezme čistý počítač, stáhne tvůj kód, nainstaluje, co potřebuje, a pustí testy. Soubor workflow je jeho seznam úkolů, který čte shora dolů;
+  když jeden krok selže, robot se zastaví a ukáže červený křížek. Minimální verze:
+  <pre><code>name: CI
+on: [push]
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "tady by běžel pytest"</code></pre>
+</div>
+<table>
+  <tr><th>Klíč</th><th>Význam</th><th>V tomto workflow</th></tr>
+  <tr><td><code>name</code></td><td>jméno workflow v záložce Actions</td><td><code>CI</code></td></tr>
+  <tr><td><code>on</code></td><td><strong>kdy</strong> se spustí</td><td>push do <code>main</code> a každý pull request</td></tr>
+  <tr><td><code>jobs</code></td><td>skupiny kroků, každý job běží na vlastním stroji</td><td>jeden job <code>test</code></td></tr>
+  <tr><td><code>runs-on</code></td><td>na jakém stroji</td><td><code>ubuntu-latest</code> (Linux)</td></tr>
+  <tr><td><code>steps</code></td><td>kroky po sobě; spadne-li jeden, další se přeskočí</td><td>checkout → Python → Java → install → black → isort → pytest</td></tr>
+  <tr><td><code>uses</code></td><td>hotová akce od GitHubu/komunity (<code>autor/akce@verze</code>)</td><td><code>actions/checkout@v4</code> stáhne kód repa</td></tr>
+  <tr><td><code>with</code></td><td>parametry akce</td><td>verze Pythonu, <code>cache: pip</code></td></tr>
+  <tr><td><code>run</code></td><td>příkaz v shellu, stejný jako v terminálu</td><td><code>pytest</code></td></tr>
+</table>
+<div class="box why">
+  <strong class="title">Proč jsou tam Java a black/isort</strong>
+  Spark potřebuje JVM (<code>setup-java</code>, Java 17). <code>black --check</code> a <code>isort --check</code> kód jen <em>kontrolují</em> formát
+  (nic nepřepisují) — špatně zformátovaný soubor shodí CI. Cvičení jsou schválně mimo CI, protože jsou dočasně červená.
+</div>
+<h3>Jak číst výsledek běhu</h3>
+<ol>
+  <li>V pull requestu dole sekce <strong>Checks</strong>: zelená ✓ = OK, červený křížek ✗ = selhalo, žlutá = běží. Případně záložka <strong>Actions</strong> v repu.</li>
+  <li>Klikni na <strong>Details</strong> → uvidíš job <code>test</code> a seznam kroků; selhavší krok je červený.</li>
+  <li>Rozbal selhavší krok — je tam stejný výstup jako u tebe v terminálu (např. <code>FAILED ...</code> od pytestu).</li>
+</ol>
+<h3>Co dělat při selhání</h3>
+<table>
+  <tr><th>Selhavší krok</th><th>Obvyklá příčina</th><th>Oprava lokálně</th></tr>
+  <tr><td><code>black --check</code></td><td>soubor není zformátován</td><td><code>black src tests</code>, commit</td></tr>
+  <tr><td><code>isort --check</code></td><td>špatné pořadí importů</td><td><code>isort src tests</code>, commit</td></tr>
+  <tr><td><code>pytest</code></td><td>spadl test (nebo na Linuxu jiné chování než na Windows)</td><td>spusť <code>pytest</code> lokálně, najdi <code>FAILED</code> řádek, oprav</td></tr>
+  <tr><td><code>pip install -e ".[dev]"</code></td><td>chybějící / špatná závislost v <code>pyproject.toml</code></td><td>doplň závislost, zkus <code>pip install -e ".[dev]"</code></td></tr>
+</table>
+<p>Postup: reprodukuj stejný příkaz lokálně → oprav → commit + push → workflow se spustí znovu sám (nebo <em>Re-run jobs</em> při podezření
+na náhodný výpadek). Rozbitý <code>main</code> nenechávej dlouho.</p>
+<div class="box trap">
+  <strong class="title">Zrada: „lokálně OK, v CI červené“</strong>
+  Rozdíly: Linux má rozlišená velká/malá písmena v cestách, jiná lokální zóna stroje (viz <a href="05_timezones.html">lekce 05</a>),
+  čisté prostředí bez tvých ručně nainstalovaných balíčků. Proto CI instaluje z <code>pyproject.toml</code>, ne z tvého virtualenvu.
+</div>
+
+<h2>17. Typické chyby — přehled</h2>
+<table>
+  <tr><th>Chyba</th><th>Příznak</th><th>Oprava</th></tr>
+  <tr><td>špatné jméno souboru/funkce</td><td><code>collected 0 items</code></td><td><code>test_*.py</code>, <code>test_*</code></td></tr>
+  <tr><td>test závisí na pořadí / sdíleném stavu</td><td>padne jen někdy</td><td>fixture, <code>monkeypatch</code>, <code>tmp_path</code></td></tr>
+  <tr><td>testuje se mock, ne kód</td><td>test projde i při rozbitém kódu</td><td>mockuj jen hranice, ověřuj výsledek</td></tr>
+  <tr><td>porovnání <code>float</code> přes <code>==</code></td><td><code>0.30000000000000004</code></td><td><code>pytest.approx</code></td></tr>
+  <tr><td><code>pytest.raises(Exception)</code></td><td>zachytí cokoli</td><td>konkrétní typ + <code>match</code></td></tr>
+  <tr><td>červené <code>ERROR</code> místo <code>FAILED</code></td><td>chyba ve fixture / importu</td><td>čti traceback od <code>conftest.py</code> / importu</td></tr>
+  <tr><td>příliš mnoho <code>patch</code></td><td>test plný dekorátorů</td><td>dependency injection</td></tr>
+  <tr><td>Spark test v každém souboru s vlastní session</td><td>pomalé testy</td><td>sdílená fixture <code>spark</code> (<code>scope="session"</code>)</td></tr>
+</table>
 
 <footer class="next"><a href="06_logging.html">← 06 Logging</a><a href="index.html">Přehled →</a></footer>
 </main>

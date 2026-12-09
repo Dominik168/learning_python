@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>04 Dědičnost &amp; ABC — learning_vigre</title>
+<title>04 Dědičnost &amp; ABC — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,6 +22,39 @@
 <h1>04 — Dědičnost, ABC, Template Method (loader pattern)</h1>
 <p class="subtitle">Cvičení: <code>src/04_inheritance_abc/cviceni.py</code> · testy: <code>pytest tests/exercises/test_04_inheritance_abc.py -v</code></p>
 
+<h2>Jednoduše: o co tu jde</h2>
+<p>Představ si, že načítáš data z pěti různých zdrojů. Každý se čte jinak, ale všechno ostatní (kontrola, úprava, zápis do logu) je pořád stejné.
+Bez triku bys stejný kód kopíroval pětkrát a při každé opravě bys ho musel opravit pětkrát.
+Tahle lekce ukazuje, jak společnou část napsat jednou (to je <strong>dědičnost</strong>) a jak donutit každého, kdo kód rozšiřuje, aby doplnil to, co chybí (to je <strong>ABC</strong>).
+Data engineer to potřebuje, protože pipeline pro desítky zdrojů se bez společné kostry nedá udržet.</p>
+<table>
+  <tr><th>Pojem</th><th>Co to je</th><th>Přirovnání</th></tr>
+  <tr><td>třída</td><td>předpis, podle kterého se vyrábějí objekty</td><td>formička na cukroví</td></tr>
+  <tr><td>dědičnost</td><td>nová třída převezme vše z jiné třídy a něco přidá nebo změní</td><td>dítě zdědí vlastnosti rodičů, ale má i své</td></tr>
+  <tr><td>předek / podtřída</td><td>třída, ze které se dědí / třída, která dědí</td><td>rodič / dítě</td></tr>
+  <tr><td><code>super()</code></td><td>zavolá kód předka</td><td>„nejdřív udělej, co umí máma, a pak já přidám svoje“</td></tr>
+  <tr><td>MRO</td><td>pořadí, v jakém Python hledá metodu</td><td>kde hledáš klíče: nejdřív v kapse, pak v tašce, pak doma</td></tr>
+  <tr><td>ABC (abstraktní třída)</td><td>třída, ze které nejde vyrobit objekt přímo</td><td>smlouva, kterou musí podtřída splnit</td></tr>
+  <tr><td><code>@abstractmethod</code></td><td>metoda bez těla, kterou musí podtřída napsat</td><td>prázdné políčko ve formuláři, které musíš vyplnit</td></tr>
+  <tr><td>Template Method</td><td>předek určí pořadí kroků, podtřída dodá jednotlivé kroky</td><td>recept: pořadí je dané, ty si vybereš koření</td></tr>
+  <tr><td>polymorfismus</td><td>stejné volání, různé chování podle typu objektu</td><td>tlačítko „přehrát“ funguje na rádiu i na televizi</td></tr>
+  <tr><td>kompozice</td><td>objekt <em>obsahuje</em> jiné objekty místo dědění</td><td>auto <em>má</em> motor, není motor</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Čti nejdřív kapitoly 1, 2 (jen začátek až po <code>super().__init__</code>), 4 a 5 — to je jádro. Můžeš přeskočit: MRO a vícenásobné dědění
+  (konec kapitoly 2), kapitoly 9 a 10 (Protocol, registr) a 11 (mockování). Vrať se k nim, až ti půjdou cvičení.
+</div>
+
+<div class="box why">
+  <strong class="title">O čem lekce je</strong>
+  V PySparku píšeš pipeline pro desítky zdrojů. Bez společné kostry skončíš s copy-paste. Lekce ukazuje, jak kostru sdílet
+  (dědičnost, <code>super()</code>, <code>ABC</code>, Template Method), kdy <em>nesdílet</em> (kompozice) a čím vynutit „rozhraní“
+  (ABC vs. duck typing vs. <code>Protocol</code>). Kapitoly: 1 problém · 2 dědičnost a <code>super()</code> · 3 přepisování ·
+  4 ABC · 5 Template Method · 6 stavební bloky · 7 polymorfismus · 8 kompozice · 9 ABC vs. Protocol · 10 registr/factory ·
+  11 mockování · 12 typické chyby.
+</div>
+
 <h2>1. Problém, který to řeší</h2>
 <p>Máš 5 zdrojů (CSV z obchodů, JSON z API, Parquet z partnera…). Každý se <em>načítá</em> jinak, ale zbytek je
 stejný: validace schématu → normalizace časů → doplnění metadat → logování. V notebookovém světě vznikne 5 notebooků
@@ -35,8 +68,32 @@ s copy-paste kódem. Loader pattern to řeší takto:</p>
       ├── CsvLoader               ← implementuje jen load_source_data()
       ├── JsonLoader
       └── ParquetLoader</code></pre>
+<table>
+  <tr><th>Co se mění od zdroje ke zdroji</th><th>Co je pořád stejné</th></tr>
+  <tr><td>jak se data <em>načtou</em> (CSV, JSON, API)</td><td>pořadí kroků, validace, metadata, logování</td></tr>
+  <tr><td>→ abstraktní metoda v podtřídě</td><td>→ hotová metoda v předkovi</td></tr>
+</table>
 
 <h2>2. Dědičnost a <code>super()</code></h2>
+<p>Dědičnost vyjadřuje vztah <strong>„je (druh) …“</strong> (<em>is-a</em>): <code>CsvExporter</code> <em>je</em> <code>Exporter</code>.
+Podtřída dostane všechny atributy a metody předka zdarma a může je doplnit nebo přepsat.</p>
+<pre><code>class Exporter:
+    def __init__(self, target: str) -&gt; None:
+        self.target = target
+
+    def describe(self) -&gt; str:
+        return f"export to {self.target}"
+
+class CsvExporter(Exporter):      # žádný vlastní __init__ → zdědí ten z Exporter
+    pass
+
+e = CsvExporter("/tmp/out")
+print(e.describe())
+print(isinstance(e, Exporter), issubclass(CsvExporter, Exporter), type(e) is Exporter)</code></pre>
+<pre class="output">export to /tmp/out
+True True False</pre>
+<p><code>isinstance</code> bere v úvahu i předky (potomek <em>je</em> předek), <code>type(e) is ...</code> je přesná shoda.</p>
+<p>Teď podtřída s <strong>vlastním</strong> <code>__init__</code> — ta musí předkovi předat jeho část:</p>
 <pre><code>class BaseExtractor:
     def __init__(self, source_name: str) -> None:
         if not source_name:
@@ -53,14 +110,107 @@ class InMemoryExtractor(BaseExtractor):          # dědí ze BaseExtractor
   <strong>vůbec nespustí</strong> — chybí validace i atributy (<code>AttributeError: ... has no attribute '_source_name'</code> až
   později v <code>run()</code>). Když podtřída žádný <code>__init__</code> nemá, zdědí ho celý (to je případ <code>CsvLoader</code> v capstone).
 </div>
+<pre class="bad"><code>class JsonExporter(Exporter):
+    def __init__(self, target: str, indent: int) -&gt; None:
+        self.indent = indent            # super().__init__ zapomenut
+
+JsonExporter("/tmp/x", 2).describe()</code></pre>
+<pre class="output">AttributeError: 'JsonExporter' object has no attribute 'target'</pre>
+<pre class="good"><code>class JsonExporter(Exporter):
+    def __init__(self, target: str, indent: int) -&gt; None:
+        super().__init__(target)        # nejdřív předek, pak vlastní část
+        self.indent = indent</code></pre>
+<p>Pravidlo: <code>super().__init__(...)</code> voláš <strong>vždy</strong>, když má podtřída vlastní <code>__init__</code>, a obvykle jako první řádek
+(validace předka tím proběhne dřív než tvůj kód).</p>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Dědičnost je jako recept po babičce. Zdědíš ho celý. <code>super()</code> znamená „nejdřív udělej to, co dělala babička, a pak přidej svoje“.
+  Když na babičku zapomeneš, vynecháš základ receptu.
+  <pre><code>class Babicka:
+    def peceni(self) -&gt; str:
+        return "těsto"
+
+class Vnucka(Babicka):
+    def peceni(self) -&gt; str:
+        return super().peceni() + " + marmeláda"
+
+print(Vnucka().peceni())   # těsto + marmeláda</code></pre>
+</div>
 
 <h3>MRO — kde Python hledá metodu</h3>
 <pre><code>print(Csv.__mro__)</code></pre>
 <pre class="output">(&lt;class '__main__.Csv'&gt;, &lt;class '__main__.Base'&gt;, &lt;class 'abc.ABC'&gt;, &lt;class 'object'&gt;)</pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  MRO je seznam míst, kde Python hledá, když zavoláš metodu. Jako když hledáš klíče: nejdřív v kapse, pak v tašce, pak doma. Na prvním nálezu hledání končí.
+  <pre><code>class Rodic:
+    def hlas(self): return "rodic"
+class Dite(Rodic):
+    pass
+
+print(Dite().hlas())                       # rodic (Dite nemá vlastní, najde se u Rodic)
+print([c.__name__ for c in Dite.__mro__])  # ['Dite', 'Rodic', 'object']</code></pre>
+</div>
 <p><code>self.extract()</code> se hledá v tomhle pořadí — nejdřív v třídě instance, pak v předcích. Proto když
 <code>Base.run()</code> volá <code>self.extract()</code>, zavolá se verze z <strong>podtřídy</strong>.</p>
+<p>Stejně se hledají i <strong>atributy třídy</strong>: instance → třída → předci. Proto může podtřída jen „přepsat konstantu“:</p>
+<pre><code>from typing import ClassVar
 
-<h2>3. <code>ABC</code> a <code>@abstractmethod</code></h2>
+class Base:
+    required: ClassVar[tuple[str, ...]] = ("id",)
+    def missing(self, record: dict) -&gt; list[str]:
+        return [f for f in self.required if f not in record]   # self.required → verze podtřídy
+
+class Sales(Base):
+    required = ("id", "amount")        # přepis na úrovni třídy, ne v __init__
+
+print(Base().missing({"id": 1}), Sales().missing({"id": 1}))</code></pre>
+<pre class="output">[] ['amount']</pre>
+<p><code>ClassVar</code> je jen poznámka pro type checker: „to je atribut třídy, ne instance“.</p>
+<h3>Vícenásobné dědění: <code>super()</code> nejde „o jednoho předka výš“</h3>
+<pre><code>class A:
+    def hello(self): return "A"
+class B(A):
+    def hello(self): return "B&gt;" + super().hello()
+class C(A):
+    def hello(self): return "C&gt;" + super().hello()
+class D(B, C):
+    def hello(self): return "D&gt;" + super().hello()
+
+print(D().hello())
+print([c.__name__ for c in D.__mro__])</code></pre>
+<pre class="output">D&gt;B&gt;C&gt;A
+['D', 'B', 'C', 'A', 'object']</pre>
+<p><code>super()</code> znamená „další třída v MRO“, ne „přímý rodič“ — pozor, <code>B</code> výše volá <code>C</code>, ne <code>A</code>. Pro cvičení stačí
+jednoduchá dědičnost (řetěz); vícenásobné dědičnosti se vyhýbej a používej ji nanejvýš na drobné <em>mixiny</em>.</p>
+
+<h2>3. Přepisování metod</h2>
+<p>Podtřída má tři možnosti, co s metodou předka:</p>
+<table>
+  <tr><th>Postup</th><th>Kód</th><th>Kdy</th></tr>
+  <tr><td>zdědit beze změny</td><td>(nic)</td><td>chování předka stačí</td></tr>
+  <tr><td><strong>nahradit</strong></td><td><code>def m(self): ...</code> bez <code>super()</code></td><td>zcela jiné chování</td></tr>
+  <tr><td><strong>rozšířit</strong></td><td><code>def m(self): r = super().m(); ...; return r</code></td><td>zachovat chování předka a něco přidat (nejčastěji u hooků)</td></tr>
+</table>
+<pre><code>class Cleaner:
+    def clean(self, rows: list[str]) -&gt; list[str]:
+        return [r for r in rows if r.strip()]          # zahodí prázdné řádky
+
+class StrippingCleaner(Cleaner):
+    def clean(self, rows: list[str]) -&gt; list[str]:
+        rows = super().clean(rows)                     # nejdřív chování předka
+        return [r.strip() for r in rows]               # pak náš přídavek
+
+print(StrippingCleaner().clean([" a ", "  ", "b"]))</code></pre>
+<pre class="output">['a', 'b']</pre>
+<div class="box trap">
+  <strong class="title">Zrada: zapomenuté <code>super()</code> v hooku</strong>
+  Kdyby <code>StrippingCleaner.clean</code> rovnou vrátil <code>[r.strip() for r in rows]</code>, přestane filtrovat prázdné řádky — a
+  nic nespadne, chyba se projeví jen ve výsledku. Proto test v cvičení ověřuje, že se zavolal <code>super().transform</code>.
+  Navíc: při přepisu <strong>zachovej podpis</strong> (stejné parametry a typ návratu) — jinak se rozbije kód, který s předkem počítá.
+</div>
+
+<h2>4. <code>ABC</code> a <code>@abstractmethod</code></h2>
 <pre><code>from abc import ABC, abstractmethod
 
 class Base(ABC):
@@ -89,7 +239,68 @@ run -&gt; csv data</pre>
   nedovolí ani <em>vytvořit</em> instanci neúplné třídy, takže chyba vyletí okamžitě (a test ji chytí).
 </div>
 
-<h2>4. Template Method</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  ABC je smlouva. Říká: „kdo ze mě dědí, musí umět tyhle metody, jinak ho nepustím dál“. Je to jako formulář s povinným políčkem:
+  bez vyplnění ho nepodáš.
+  <pre><code>from abc import ABC, abstractmethod
+
+class Smlouva(ABC):
+    @abstractmethod
+    def podepis(self) -&gt; str: ...
+
+class Klient(Smlouva):
+    def podepis(self) -&gt; str:
+        return "podepsáno"
+
+print(Klient().podepis())   # Smlouva() by skončilo TypeError</code></pre>
+</div>
+
+<h3>Jak ABC funguje (krok po kroku)</h3>
+<ol>
+  <li><code>ABC</code> nastaví třídě metatřídu <code>ABCMeta</code>.</li>
+  <li><code>@abstractmethod</code> přidá název metody do <code>Base.__abstractmethods__</code>.</li>
+  <li>Podtřída zdodědí množinu abstraktních jmen; každé jméno, které <strong>přepíše</strong> normální metodou, z množiny zmizí.</li>
+  <li>Při <code>Trida()</code> Python zkontroluje, že je množina prázdná. Jinak <code>TypeError</code> ještě před <code>__init__</code>.</li>
+</ol>
+<pre><code>import inspect
+print(Base.__abstractmethods__, inspect.isabstract(Base))
+print(Csv.__abstractmethods__, inspect.isabstract(Csv))</code></pre>
+<pre class="output">frozenset({'extract'}) True
+frozenset() False</pre>
+<p>Abstraktní <em>vlastnost</em> (read-only atribut, který musí podtřída dodat) se zapíše <code>@property</code> nad <code>@abstractmethod</code>
+(pořadí: <code>@property</code> nahoře).</p>
+<div class="box trap">
+  <strong class="title">Typické chyby s ABC</strong>
+  <table>
+    <tr><th>Chyba</th><th>Důsledek</th></tr>
+    <tr><td>Zapomenutý <code>@abstractmethod</code> (metoda má jen <code>...</code>)</td><td>třída jde vytvořit, metoda vrátí <code>None</code> a chyba se najde až později (nebo vůbec)</td></tr>
+    <tr><td>Zapomenutý <code>ABC</code> v bases (<code>class Base:</code> místo <code>class Base(ABC):</code>)</td><td><code>@abstractmethod</code> se <strong>ignoruje</strong>, <code>Base()</code> projde bez chyby</td></tr>
+    <tr><td>Překlep v názvu v podtřídě (<code>extrakt</code>)</td><td>zděděná abstraktní <code>extract</code> zůstala → <code>TypeError</code> (to je dobře)</td></tr>
+    <tr><td>Jiný podpis při přepisu (<code>extract(self, path)</code>)</td><td>ABC to <strong>nekontroluje</strong>; spadne až volání (type checker to ukáže)</td></tr>
+    <tr><td>Test volající abstraktní třídu přímo</td><td><code>TypeError</code>; v testech dědičnosti použij malou konkrétní podtřídu</td></tr>
+  </table>
+</div>
+<pre class="bad"><code>class Base:                       # chybí ABC
+    @abstractmethod
+    def extract(self): ...
+
+Base()                            # žádná chyba!</code></pre>
+<pre class="bad"><code>class Base(ABC):
+    def extract(self): ...        # chybí @abstractmethod
+
+class Csv(Base): pass
+print(Csv().extract())</code></pre>
+<pre class="output">None</pre>
+<div class="box tip">
+  <strong class="title">Abstraktní metoda může mít tělo</strong>
+  Stručné <code>...</code> nebo docstring stačí. Tělo se využije jen když ho podtřída volá přes <code>super().extract()</code>.
+  Docstring u abstraktní metody je „smlouva“ — co přesně má podtřída vrátit.
+</div>
+
+<h2>5. Template Method</h2>
+<p>Template Method: předek v jedné metodě (<code>run</code>) <strong>předepíše pořadí kroků</strong> a některé kroky nechá na podtřídě.
+„Hollywoodský princip“: <em>nevolej nás, my zavoláme vás</em> — podtřída nevolá <code>run</code>, <code>run</code> volá její kroky.</p>
 <pre><code>class BaseExtractor(ABC):
     def run(self) -> list[Record]:           # šablona — podtřídy ji NEpřepisují
         records = self.extract()             # krok 1: abstraktní (každý zdroj jinak)
@@ -114,15 +325,222 @@ run -&gt; csv data</pre>
         records = super().transform(records)   # nejdřív to, co dělá předek
         return [{k: v.strip() for k, v in r.items()} for r in records]   # pak něco navíc</code></pre>
 
-<h2>5. Polymorfismus</h2>
+<h2>6. Stavební bloky pro cvičení</h2>
+<h3>Read-only vlastnost (<code>@property</code>)</h3>
+<pre><code>class Named:
+    def __init__(self, name: str) -&gt; None:
+        self._name = name            # "soukromý" atribut (konvence: podtržítko)
+
+    @property
+    def name(self) -&gt; str:           # čte se jako atribut: n.name
+        return self._name
+
+n = Named("mem")
+print(n.name)
+n.name = "other"</code></pre>
+<pre class="output">mem
+AttributeError: property 'name' of 'Named' object has no setter</pre>
+<h3>Kopie vstupu, aby ho objekt nesdílel s okolím</h3>
+<pre><code>data = [{"id": 1}]
+shared = data                         # stejný objekt
+copied = [dict(r) for r in data]      # nový seznam i nové dicty (hlubší kopie)
+data[0]["id"] = 999
+print(shared[0]["id"], copied[0]["id"])</code></pre>
+<pre class="output">999 1</pre>
+<p>Stejný princip: metoda, která vrací interní seznam záznamů, má vracet <em>kopie</em> — jinak volající změní stav objektu.
+Slovník s přidáním klíče bez změny původního: <code>{**record, "_source": name}</code>.</p>
+<h3>Prázdná hodnota a <code>dict.get</code></h3>
+<pre><code>row = {"id": "T1", "amount": "   "}
+print(row.get("missing"))                    # chybející klíč → None (ne KeyError)
+print(row.get("amount", "").strip() == "")   # jen mezery → "prázdné"</code></pre>
+<pre class="output">None
+True</pre>
+<p><code>all(...)</code> nad seznamem povinných polí + <code>row.get(f)</code> dá kompaktní validaci („vyřaď řádek, který má jakékoliv povinné pole prázdné“).
+Rozlišuj tyto stavy: chybí klíč, hodnota <code>None</code>, prázdný řetězec, řetězec z mezer.</p>
+<h3>Čtení CSV: <code>csv.DictReader</code> a <code>Path</code></h3>
+<pre><code>import csv, io
+
+text = "id;amount\nT1;10\nT2;\n"
+rows = list(csv.DictReader(io.StringIO(text), delimiter=";"))
+print(rows)</code></pre>
+<pre class="output">[{'id': 'T1', 'amount': '10'}, {'id': 'T2', 'amount': ''}]</pre>
+<ul>
+  <li>Hlavička (1. řádek) se stane klíči, <strong>vše je string</strong> (žádná konverze na číslo).</li>
+  <li>Soubor otvíráš <code>with path.open(newline="", encoding="utf-8") as f:</code> — <code>newline=""</code> doporučuje dokumentace modulu <code>csv</code>.</li>
+  <li><code>Path(x)</code> přijme <code>str</code> i <code>Path</code>; <code>path.exists()</code> zjistí, jestli soubor je.</li>
+  <li>Soubor se čte až v <code>extract()</code>, ne v <code>__init__</code> (test: konstruktor soubor nesmí otevírat).</li>
+</ul>
+<h3>Vlastní výjimka</h3>
+<pre><code>class ExtractionError(Exception):
+    """Zdroj nejde načíst."""
+
+try:
+    raise ExtractionError("file not found: /x.csv")
+except ExtractionError as exc:
+    print(type(exc).__name__, exc)</code></pre>
+<pre class="output">ExtractionError file not found: /x.csv</pre>
+<p>Proč vlastní: volající může chytat <em>jen</em> chyby extrakce a nepolykat třeba <code>ValueError</code> z špatné konfigurace.
+V testu: <code>with pytest.raises(ExtractionError):</code>. Vyhazuj ji při <em>čtení</em> (<code>extract</code>), ne při vytvoření objektu.</p>
+
+<h2>7. Polymorfismus</h2>
 <pre><code>def run_all(extractors: Iterable[BaseExtractor]) -> dict[str, int]:
     return {e.source_name: len(e.run()) for e in extractors}
 
 run_all([InMemoryExtractor(...), CsvFileExtractor(...), mock_extractor])</code></pre>
 <p><code>run_all</code> nezná konkrétní třídy, zná jen rozhraní předka. Díky tomu mu v testu podstrčíš
 <code>MagicMock(spec=BaseExtractor)</code> a otestuješ ho bez souborů.</p>
+<p>Jedno volání, víc chování — <em>polymorfismus</em> („více tvarů“):</p>
+<pre><code>class Reader:
+    def __init__(self, name: str) -&gt; None:
+        self.name = name
+    def read(self) -&gt; list[str]:
+        raise NotImplementedError
 
-<h2>6. Mockování v testech dědičnosti</h2>
+class StaticReader(Reader):
+    def read(self): return ["a", "b"]
+class EmptyReader(Reader):
+    def read(self): return []
+
+def count_all(readers):
+    return {r.name: len(r.read()) for r in readers}
+
+print(count_all([StaticReader("s"), EmptyReader("e")]))</code></pre>
+<pre class="output">{'s': 2, 'e': 0}</pre>
+<div class="box trap">
+  <strong class="title">Past: slovník s klíči = názvy zdrojů</strong>
+  Když se dva zdroje jmenují stejně, dict comprehension <strong>tiše přepíše</strong> první hodnotu druhou a ztratíš data.
+  V <code>run_all</code> proto kontroluj duplicitu — ve smyčce <code>if name in result: raise ValueError(...)</code>, a to ještě
+  <em>před</em> dalším <code>run()</code> (nespíš zbytečně nespouštěj další extrakci).
+</div>
+<div class="box trap">
+  <strong class="title">Anti-vzor: řetězec <code>isinstance</code></strong>
+  <pre class="bad"><code>if isinstance(e, CsvFileExtractor): ...
+elif isinstance(e, InMemoryExtractor): ...</code></pre>
+  To je přesně ten případ, který má polymorfismus nahradit. Přidatí třída → musíš upravit i tuto funkci. Správně:
+  zavolej <code>e.run()</code> a nech chování na třídě.
+</div>
+<p><code>run_all</code> může přijímat jakoukoli <code>Iterable</code> (i generátor) — prochází ji jen jednou, takže nesmí spoléhat
+na <code>len(...)</code> ani druhý průchod.</p>
+
+<h2>8. Kompozice vs. dědičnost</h2>
+<table>
+  <tr><th></th><th>Dědičnost (<em>is-a</em>)</th><th>Kompozice (<em>has-a</em>)</th></tr>
+  <tr><td>Vztah</td><td><code>CsvExtractor</code> <em>je</em> extraktor</td><td>Pipeline <em>má</em> validator a writer</td></tr>
+  <tr><td>Vazba</td><td>těsná (podtřída zná interní detaily předka)</td><td>volná (zná jen rozhraní)</td></tr>
+  <tr><td>Změna chování</td><td>za běhu těžká (je pevně ve třídě)</td><td>snadná: předáš jiný objekt/funkci</td></tr>
+  <tr><td>Test</td><td>nutné vytvořit podtřídu</td><td>podstrčíš mock</td></tr>
+  <tr><td>Riziko</td><td>„křehký předek“: změna v předkovi rozbije všechny potomky</td><td>víc objektů, víc parametrů</td></tr>
+</table>
+<pre><code>class Cleaner:                                  # kompozice: kroky jsou data, ne podtřídy
+    def __init__(self, steps):
+        self._steps = list(steps)
+    def run(self, rows):
+        for step in self._steps:
+            rows = step(rows)
+        return rows
+
+def strip_all(rows): return [r.strip() for r in rows]
+def drop_empty(rows): return [r for r in rows if r]
+
+print(Cleaner([strip_all, drop_empty]).run([" a", "  ", "b "]))</code></pre>
+<pre class="output">['a', 'b']</pre>
+<div class="box why">
+  <strong class="title">Pravidlo palce</strong>
+  Dědič jen když platí skutečné „je“ <em>a</em> sdílíš kostru (Template Method). Když jen „používáš něco“ (logger, spark, validator,
+  hodiny), předávej to parametrem (kompozice / DI z lekce 03). Lekce 03 je kompozice: <code>TransformationPipeline</code> <em>má</em> kroky.
+</div>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  <code>DataFrame.transform(func)</code> a <code>TransformationPipeline</code> jsou kompozice; <code>BaseLoader.run()</code> s
+  abstraktním <code>load_source_data</code> je dědičnost. V praxi se obojí kombinuje: kostra dědí, chování se vkládá.
+</div>
+
+<h2>9. Duck typing vs. ABC vs. <code>typing.Protocol</code></h2>
+<p>Tři způsoby, jak říct „do téhle funkce patří cokoliv, co umí <code>run()</code>“:</p>
+<table>
+  <tr><th></th><th>Duck typing</th><th><code>ABC</code> + <code>@abstractmethod</code></th><th><code>typing.Protocol</code></th></tr>
+  <tr><td>Nutné dědit</td><td>ne</td><td><strong>ano</strong> (nebo <code>register</code>)</td><td>ne (strukturní typování)</td></tr>
+  <tr><td>Kdo kontroluje</td><td>nikdo; spadne při volání</td><td>Python při vytváření instance + type checker</td><td>pouze type checker (mypy, Pylance)</td></tr>
+  <tr><td>Kdy se chyba ukáže</td><td>za běhu, při prvním použití</td><td>za běhu, hned při <code>Trida()</code></td><td>při analýze kódu, před spuštěním</td></tr>
+  <tr><td>Sdílený kód (<code>run()</code>, hooky)</td><td>ne</td><td><strong>ano</strong> — konkrétné metody předka</td><td>ne</td></tr>
+  <tr><td>Vhodné, když…</td><td>malý skript, předáváš funkce</td><td>jedna kostra, víc implementací, chceš vynutit</td><td>cizí třídy / knihovny, nechceš vazbu na společného předka</td></tr>
+  <tr><td>Typický příklad v kurzu</td><td><code>MagicMock</code> jako krok pipeline</td><td><code>BaseExtractor</code> (lekce 04)</td><td><code>Transformation</code> (lekce 03)</td></tr>
+</table>
+<pre><code>from typing import Protocol
+
+class Runnable(Protocol):
+    def run(self) -&gt; list[dict]: ...
+
+class Anything:                          # NEdědí z Runnable
+    def run(self) -&gt; list[dict]:
+        return [{"x": 1}]
+
+def go(job: Runnable) -&gt; int:
+    return len(job.run())
+
+print(go(Anything()))                    # OK pro type checker i za běhu</code></pre>
+<pre class="output">1</pre>
+<p>Kdybys <code>go</code> předal objekt bez <code>run</code>, <strong>Pylance</strong> upozorní dřív než spustíš; Python sam až při volání
+(<code>AttributeError</code>). S <code>@runtime_checkable</code> funguje i <code>isinstance(x, Runnable)</code>, ale kontroluje <em>jen existenci</em>
+metod, ne jejich podpisy.</p>
+<div class="box why">
+  <strong class="title">Kdy co</strong>
+  <ul>
+    <li>Potřebuješ <strong>sdílet kód</strong> a <strong>vynutit</strong> implementaci → <code>ABC</code> (loadery, extraktory).</li>
+    <li>Potřebuješ jen <strong>popsat tvar</strong> (zejména pro cizí třídy a testy) → <code>Protocol</code>.</li>
+    <li>Malá vnitřní funkce, jednorázově → duck typing (bez anotace nebo s <code>Callable[...]</code>).</li>
+  </ul>
+</div>
+
+<h2>10. Registr a factory</h2>
+<p>Jak vybrat správnou třídu podle textu z konfigurace (<code>"csv"</code> → <code>CsvReader</code>) bez dlouhého <code>if/elif</code>?
+Slovník <code>název → třída</code> (registr) a funkce, která z něj instanci vyrobí (factory):</p>
+<pre><code>from abc import ABC, abstractmethod
+
+READERS: dict[str, type["Reader"]] = {}
+
+def register(kind: str):
+    def decorator(cls):
+        READERS[kind] = cls          # třída se zapamatuje pod názvem
+        return cls
+    return decorator
+
+class Reader(ABC):
+    @abstractmethod
+    def read(self) -&gt; list[str]: ...
+
+@register("static")
+class StaticReader(Reader):
+    def read(self): return ["a", "b"]
+
+@register("empty")
+class EmptyReader(Reader):
+    def read(self): return []
+
+def create_reader(kind: str) -&gt; Reader:
+    try:
+        cls = READERS[kind]
+    except KeyError:
+        raise ValueError(f"unknown reader {kind!r}, known: {sorted(READERS)}") from None
+    return cls()
+
+print(create_reader("static").read())
+create_reader("xml")</code></pre>
+<pre class="output">['a', 'b']
+ValueError: unknown reader 'xml', known: ['empty', 'static']</pre>
+<table>
+  <tr><th>Výhoda</th><th>Poznámka</th></tr>
+  <tr><td>nový zdroj = nová třída + <code>@register</code>, žádná úprava <code>if/elif</code></td><td>princip <em>open/closed</em></td></tr>
+  <tr><td>srozumitelná chyba místo <code>KeyError</code></td><td>ve výjimce vypiš známé hodnoty</td></tr>
+  <tr><td>klíč z YAML konfigurace (<code>source_type: csv</code>)</td><td>stejný vzor jako konfigurace zdrojů v <code>env_config/</code></td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Past: třída se nezaregistruje, dokud se nenaimportuje</strong>
+  Dekorátor se spustí až při importu modulu. Pokud modul s loaderem nikde neimportuješ, registr ho nezná. Druhá past: dvě třídy se
+  stejným klíčem — druhá tiše přepíše první; v <code>register</code> můžeš přidat kontrolu <code>if kind in READERS: raise ...</code>.
+</div>
+
+<h2>11. Mockování v testech dědičnosti</h2>
 <h3>Ověření pořadí kroků Template Method</h3>
 <pre><code>extractor = InMemoryExtractor("mem", [])
 manager = MagicMock()
@@ -149,12 +567,29 @@ with patch.object(BaseExtractor, "transform", autospec=True, side_effect=origina
 spy.assert_called_once()          # podtřída opravdu zavolala super().transform</code></pre>
 <p>Víc o mockování: <a href="testing.html">Testování</a>.</p>
 
+<h2>12. Typické chyby — rychlý přehled</h2>
+<table>
+  <tr><th>Chyba</th><th>Příznak</th><th>Oprava</th></tr>
+  <tr><td>zapomenutý <code>@abstractmethod</code></td><td>třída jde vytvořit, metoda vrací <code>None</code></td><td>přidat dekorátor</td></tr>
+  <tr><td>zapomenutý <code>ABC</code> v bases</td><td><code>Base()</code> nehodí <code>TypeError</code></td><td><code>class Base(ABC)</code></td></tr>
+  <tr><td>zapomenuté <code>super().__init__()</code></td><td><code>AttributeError</code> / chybí validace předka</td><td>volat jako první řádek</td></tr>
+  <tr><td>přepsaný hook bez <code>super()</code></td><td>zmizí chování předka, nic nespadne</td><td><code>x = super().hook(x)</code></td></tr>
+  <tr><td>podtřída přepíše <code>run</code></td><td>kostra přestane platit, kroky se volají jinak</td><td>měň jen kroky (hooky)</td></tr>
+  <tr><td>volání <code>Base.step(self)</code> místo <code>self.step()</code> v šabloně</td><td>podtřída se vynechá</td><td>vždy <code>self.step()</code></td></tr>
+  <tr><td>sdílený mutable atribut třídy (<code>items = []</code>)</td><td>všechny instance mění týž seznam</td><td>vytvořit v <code>__init__</code>; <code>ClassVar</code> neměnit</td></tr>
+  <tr><td>uložený odkaz bez kopie</td><td>změna vstupu změní objekt</td><td><code>list(...)</code>, <code>dict(...)</code>, <code>[dict(r) ...]</code></td></tr>
+  <tr><td>čtení souboru v <code>__init__</code></td><td>konstruktor padá / test potřebuje soubor</td><td>číst v <code>extract()</code></td></tr>
+  <tr><td>dict podle <code>source_name</code> bez kontroly</td><td>duplicita tiše přepíše data</td><td><code>ValueError</code> při duplicitě</td></tr>
+  <tr><td><code>MagicMock()</code> bez <code>spec</code></td><td>překlep v názvu metody projde</td><td><code>MagicMock(spec=Base)</code></td></tr>
+  <tr><td>dědit „aby se ušetřil kód“, i když to není <em>is-a</em></td><td>křehká hierarchie</td><td>kompozice</td></tr>
+</table>
+
 <h2>Shrnutí pro cvičení</h2>
 <ul>
-  <li><code>BaseExtractor</code> — <code>__init__</code> s validací, read-only <code>source_name</code>, <strong>abstraktní</strong> <code>extract</code>, hooky, <code>run</code>.</li>
-  <li><code>InMemoryExtractor</code>, <code>CsvFileExtractor</code> — <code>required_fields</code> na úrovni třídy, <code>super().__init__</code>.</li>
-  <li><code>NormalizingCsvExtractor</code> — přepíše jen <code>transform</code> a volá <code>super()</code>.</li>
-  <li><code>run_all</code> — polymorfismus, duplicitní názvy → <code>ValueError</code>.</li>
+  <li><code>BaseExtractor</code> — <code>__init__</code> s validací, read-only <code>source_name</code> (<code>@property</code>), <strong>abstraktní</strong> <code>extract</code>, hooky, <code>run</code> (sekce 4, 5, 6).</li>
+  <li><code>InMemoryExtractor</code>, <code>CsvFileExtractor</code> — <code>required_fields</code> na úrovni třídy, <code>super().__init__</code>, kopie vstupu, <code>csv.DictReader</code>, <code>ExtractionError</code> (sekce 2, 6).</li>
+  <li><code>NormalizingCsvExtractor</code> — přepíše jen <code>transform</code> a volá <code>super()</code> (sekce 3).</li>
+  <li><code>run_all</code> — polymorfismus, duplicitní názvy → <code>ValueError</code> (sekce 7).</li>
 </ul>
 <div class="box tip">
   <strong class="title">Příprava na capstone</strong>

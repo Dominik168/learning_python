@@ -1,0 +1,4 @@
+transaction_id,sale_time,amount,product
+101,2026-01-15 09:00:00,200.00,Pretzel
+102,2026-01-15 10:00:00,50.00,Coffee
+103,2026-07-15 15:00:00,75.50,Pretzel

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>02 Třídy &amp; dataclassy — learning_vigre</title>
+<title>02 Třídy &amp; dataclassy — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,21 +22,176 @@
 <h1>02 — Třídy, @property, @staticmethod/@classmethod, @dataclass</h1>
 <p class="subtitle">Cvičení: <code>src/02_classes_dataclasses/cviceni.py</code> · testy: <code>pytest tests/exercises/test_02_classes_dataclasses.py -v</code></p>
 
-<h2>1. Třída = data + chování pohromadě</h2>
-<p>V notebooku máš data (DataFrame, proměnné) a funkce zvlášť. Třída je „šablona“, která drží stav
-(<em>atributy</em>) a funkce, které nad ním pracují (<em>metody</em>). <code>self</code> je konkrétní instance — Python ho
-předá automaticky: <code>t.full_name()</code> je ve skutečnosti <code>TableName.full_name(t)</code>.</p>
+<h2>Jednoduše: o co tu jde</h2>
+<p>Třída je šablona, podle které Python vyrábí objekty, které mají vlastní data a umí s nimi něco dělat. V lekci se naučíš napsat
+vlastní třídu, hlídat hodnoty přes <code>@property</code> a nechat Python napsat nudný kód za tebe přes <code>@dataclass</code>.
+Data engineer to potřebuje, protože konfigurace, názvy tabulek nebo kroky pipeline se v reálných projektech balí do
+malých, testovatelných tříd, ne do rozseknutých skriptů.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th><th>Přirovnání</th></tr>
+  <tr><td>třída</td><td>popis, jaké data a schopnosti objekt má</td><td>formulář nebo výkres domu</td></tr>
+  <tr><td>instance</td><td>konkrétní objekt vytvořený podle třídy</td><td>vyplněný formulář / postavený dům</td></tr>
+  <tr><td>atribut</td><td>hodnota uložená v objektu</td><td>políčko ve formuláři</td></tr>
+  <tr><td>metoda</td><td>funkce, která patří objektu</td><td>tlačítko na přístroji</td></tr>
+  <tr><td><code>self</code></td><td>„ten objekt, na kterém metodu volám“</td><td>slovo „já“ v textu</td></tr>
+  <tr><td><code>__init__</code></td><td>metoda, která objekt po vytvoření naplní</td><td>vyplňování formuláře při založení účtu</td></tr>
+  <tr><td><code>@property</code></td><td>metoda, která se čte jako atribut</td><td>kontrolní okno: vidíš hodnotu, ale nehýbíš s ní</td></tr>
+  <tr><td><code>@classmethod</code></td><td>metoda, která pracuje s třídou, ne s instancí</td><td>druhý vchod do budovy (jiný způsob vytvoření)</td></tr>
+  <tr><td><code>@dataclass</code></td><td>třída, jejíž nudný kód Python doplní sám</td><td>předtlačený formulář místo ručně kresleného</td></tr>
+  <tr><td>dědičnost / kompozice</td><td>„je“ / „má“ vztah mezi třídami</td><td>pes <em>je</em> zvíře; auto <em>má</em> motor</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Pro začátek stačí sekce 1, 2 a 10 (první část, až po <code>frozen=True</code>). Sekci 5 (<code>@property</code>) čti pomalu.
+  Na první čtení klidně přeskoč sekci 4 (<code>_private</code>), 9 (<code>__slots__</code>), podsekce <code>InitVar</code>,
+  <code>kw_only</code>, tabulku <code>eq</code>/<code>frozen</code>/<code>__hash__</code> a srovnání s pydantic. Slouží jako nápovoda později.
+</div>
+
+<h2>1. Třída vs instance — data + chování pohromadě</h2>
+<p>V notebooku máš data (DataFrame, proměnné) a funkce zvlášť. <strong>Třída</strong> je „šablona“ (výkres): popisuje,
+jaké atributy (<em>stav</em>) a metody (<em>chování</em>) objekty budou mít. <strong>Instance</strong> je konkrétní objekt
+vytvořený podle šablony — každá má vlastní stav. Analogie: třída <code>DataFrame</code> je jedna, ale <code>df_orders</code>
+a <code>df_customers</code> jsou dvě různé instance s různými daty.</p>
+<pre><code>class Counter:
+    def __init__(self) -&gt; None:
+        self.value = 0
+
+    def inc(self) -&gt; None:
+        self.value += 1
+
+a = Counter()
+b = Counter()
+a.inc()
+a.inc()
+print(a.value, b.value)          # každá instance má vlastní stav
+print(type(a), a is b, isinstance(a, Counter))</code></pre>
+<pre class="output">2 0
+&lt;class '__main__.Counter'&gt; False True</pre>
+<ul>
+  <li><code>Counter</code> = třída (jedna, vzniká při načtení modulu).</li>
+  <li><code>Counter()</code> = <em>volání třídy</em> → vznikne nová instance (a Python zavolá <code>__init__</code>).</li>
+  <li><code>a</code>, <code>b</code> = instance; <code>isinstance(a, Counter)</code> ověří, ze které třídy objekt je.</li>
+</ul>
+
+<h2>2. <code>self</code> a <code>__init__</code></h2>
+<h3><code>self</code> — „ta konkrétní instance, na které metodu volám“</h3>
+<p>Python <code>self</code> předá automaticky jako první argument. Zápis <code>a.inc()</code> je jen pohodlná zkratka za
+<code>Counter.inc(a)</code>:</p>
+<pre><code>a = Counter()
+a.inc()
+Counter.inc(a)                   # totéž, self = a
+print(a.value)</code></pre>
+<pre class="output">2</pre>
+<p><code>self</code> není klíčové slovo, jen konvence — ale vždy ho tak pojmenuj. Bez <code>self.</code> před názvem se vytvoří
+obyčejná lokální proměnná, která po skončení metody zmizí.</p>
+
+<h3><code>__init__</code> — inicializátor</h3>
+<p>Běží hned po vytvoření prázdné instance a naplní ji počátečním stavem. Nic nevrací (vrací <code>None</code>);
+instanci vytvoří Python sám. Pole, která chceš mít, vytvoř <em>vždy tady</em>, ne až později v jiné metodě —
+otevřeš si tím dveře k chybám typu „atribut ještě neexistuje“.</p>
 <pre><code>class TableName:
-    def __init__(self, catalog: str, schema: str, table: str) -> None:   # "konstruktor"
+    def __init__(self, catalog: str, schema: str, table: str) -&gt; None:   # "konstruktor"
         self._catalog = catalog        # atribut instance
         self._schema = schema
         self._table = table
 
 t = TableName("main", "sales", "orders")
-print(t._catalog)</code></pre>
-<pre class="output">main</pre>
+print(t._catalog)
+print(vars(t))                   # atributy instance jsou obyčejný dict</code></pre>
+<pre class="output">main
+{'_catalog': 'main', '_schema': 'sales', '_table': 'orders'}</pre>
 
-<h2>2. <code>_private</code> konvence</h2>
+<div class="box trap">
+  <strong class="title">Typické chyby se <code>self</code></strong>
+  <strong>1)</strong> Zapomenutý <code>self</code> v definici metody:
+<pre class="bad"><code>class Counter:
+    def hello():                 # chybí self
+        return "hi"
+
+Counter().hello()</code></pre>
+<pre class="output">TypeError: Counter.hello() takes 0 positional arguments but 1 was given</pre>
+  <strong>2)</strong> Zapomenuté <code>self.</code> při čtení atributu uvnitř metody:
+<pre class="bad"><code>def show(self):
+    return value                 # NameError: name 'value' is not defined; správně self.value</code></pre>
+</div>
+
+<h2>3. Atribut třídy vs atribut instance</h2>
+<p>Atribut <em>instance</em> se nastavuje přes <code>self.x = ...</code> (typicky v <code>__init__</code>) a patří jedné instanci.
+Atribut <em>třídy</em> se píše přímo do těla třídy a existuje <strong>jednou</strong>, sdílí ho všechny instance.</p>
+<pre><code>class Reader:
+    fmt = "csv"                  # atribut TŘÍDY (sdílený)
+
+    def __init__(self, path: str) -&gt; None:
+        self.path = path         # atribut INSTANCE (vlastní)
+
+r1, r2 = Reader("/a"), Reader("/b")
+print(r1.fmt, r2.fmt, Reader.fmt)
+print(vars(r1))                  # fmt tu není, žije ve třídě</code></pre>
+<pre class="output">csv csv csv
+{'path': '/a'}</pre>
+
+<h3>Pořadí vyhledávání atributů</h3>
+<p>Při čtení <code>obj.xyz</code> Python hledá v tomto pořadí a skončí u prvního nálezu:</p>
+<ol>
+  <li><strong>data descriptor na třídě</strong> (např. <code>@property</code> se setterem) — vyhrává i nad instancí,</li>
+  <li><strong>slovník instance</strong> (<code>vars(obj)</code>),</li>
+  <li><strong>třída</strong> a pak její předci v pořadí MRO (<code>Reader.__mro__</code>),</li>
+  <li>nenalezeno → <code>AttributeError</code>.</li>
+</ol>
+<p>Zápis <code>obj.xyz = ...</code> naopak <em>vždy</em> píše do instance (nikdy do třídy):</p>
+<pre><code>r1.fmt = "json"                  # vytvoří atribut instance, který zastíní třídní
+print(r1.fmt, r2.fmt, Reader.fmt)
+del r1.fmt                       # instanční zmizí → opět se najde třídní
+print(r1.fmt)
+Reader.fmt = "parquet"           # změna přímo na třídě vidí všechny instance bez vlastní hodnoty
+print(r1.fmt, r2.fmt)</code></pre>
+<pre class="output">json csv csv
+csv
+parquet parquet</pre>
+
+<div class="box trap">
+  <strong class="title">Zrada 1: <code>+=</code> na třídním čísle</strong>
+  <code>a.count += 1</code> se rozbalí na <code>a.count = a.count + 1</code>: přečte třídní hodnotu, ale zapíše do instance.
+<pre class="bad"><code>class C:
+    count = 0
+
+a = C()
+a.count += 1
+print(a.count, C.count)</code></pre>
+<pre class="output">1 0</pre>
+</div>
+<div class="box trap">
+  <strong class="title">Zrada 2: mutable třídní atribut</strong>
+  List/dict jako třídní atribut je <em>jeden objekt pro všechny instance</em>; <code>.append</code> ho mění „na místě“.
+<pre class="bad"><code>class Bag:
+    items = []                   # jeden list pro všechny
+
+    def add(self, x):
+        self.items.append(x)
+
+a, b = Bag(), Bag()
+a.add(1)
+print(b.items)</code></pre>
+<pre class="output">[1]</pre>
+  Oprava: <code>self.items = []</code> v <code>__init__</code>.
+</div>
+<p>Třídní atributy jsou fajn pro <em>konstanty a defaulty</em>, které se nemění. Pro sdílený default, který chceš
+v instanci upravit, udělej kopii:</p>
+<pre><code>from typing import ClassVar
+
+class Reader:
+    DEFAULT_OPTIONS: ClassVar[dict[str, str]] = {"header": "true"}   # sdílí VŠECHNY instance
+
+    def __init__(self, options: dict[str, str] | None = None) -&gt; None:
+        self._options = {**self.DEFAULT_OPTIONS, **(options or {})}   # vlastní kopie pro instanci
+
+r = Reader({"sep": ";"})
+print(r._options, Reader.DEFAULT_OPTIONS)</code></pre>
+<pre class="output">{'header': 'true', 'sep': ';'} {'header': 'true'}</pre>
+<p><code>ClassVar</code> je jen anotace pro čtenáře a typové kontroly („tohle je atribut třídy, ne pole instance“) —
+za běhu nic nezakazuje. U dataclass má navíc praktický význam, viz níže.</p>
+
+<h2>4. <code>_private</code> konvence</h2>
 <table>
   <tr><th>Zápis</th><th>Význam</th><th>Vynucuje Python?</th></tr>
   <tr><td><code>self.name</code></td><td>veřejné API</td><td>—</td></tr>
@@ -54,7 +209,25 @@ print(list(vars(S())))</code></pre>
   Používej jedno podtržítko. Dvě jsou v produkčním kódu vzácná a spíš překáží.
 </div>
 
-<h2>3. <code>@property</code> — atribut, který je ve skutečnosti metoda</h2>
+<h2>5. <code>@property</code> — atribut, který je ve skutečnosti metoda</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Property je jako okno u pokladny: vidíš částku, ale nemůžeš si sama vzít peníze. Když okno nemá „šuplík na zapisování“ (setter),
+  hodnotu můžeš jen číst. Když ho má, při každém změně se nejdřív zkontroluje, že dává smysl.
+  <pre><code>class Cena:
+    def __init__(self, kc: int) -&gt; None:
+        self._kc = kc
+
+    @property
+    def kc(self) -&gt; int:
+        return self._kc            # jen čtení, bez závorek
+
+c = Cena(100)
+print(c.kc)</code></pre>
+  <pre class="output">100</pre>
+</div>
+<p>Property se čte jako atribut (bez závorek), ale uvnitř běží metoda. Hodí se na tři věci: <strong>read-only</strong> hodnotu,
+<strong>vypočítanou</strong> hodnotu a <strong>validaci při zápisu</strong>.</p>
 <pre><code>class T:
     def __init__(self, name):
         self._name = name
@@ -85,7 +258,37 @@ AttributeError: property 'name' of 'T' object has no setter</pre>
   později ho změnit na property, aniž bys rozbil volající.
 </div>
 
-<h2>4. <code>@staticmethod</code> vs <code>@classmethod</code> vs obyčejná metoda</h2>
+<h3>Property se setterem — validace i v <code>__init__</code></h3>
+<p>Když v <code>__init__</code> napíšeš <code>self.value = value</code> (bez podtržítka), zavolá se setter — validace tedy platí
+i při vytvoření objektu. Hodnota se fyzicky ukládá do <code>self._value</code>.</p>
+<pre><code>class Port:
+    def __init__(self, value: int) -&gt; None:
+        self.value = value                  # volá setter níže
+
+    @property
+    def value(self) -&gt; int:
+        return self._value
+
+    @value.setter
+    def value(self, new: int) -&gt; None:
+        if not 0 &lt; new &lt; 65536:
+            raise ValueError(f"bad port: {new}")
+        self._value = new
+
+p = Port(8080)
+print(p.value, vars(p))
+p.value = 70000</code></pre>
+<pre class="output">8080 {'_value': 8080}
+ValueError: bad port: 70000</pre>
+<p>Pořadí vyhledávání z kapitoly 3 tu platí: property je <em>data descriptor</em> na třídě, takže vyhraje nad případnou
+hodnotou v <code>vars(p)</code>. Vypočítanou property (bez setteru) v <code>vars(obj)</code> nenajdeš — počítá se při každém čtení.</p>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  <code>df.columns</code>, <code>df.schema</code>, <code>spark.read</code>, <code>spark.catalog</code> jsou property: vypadají jako atributy,
+  ale vrací se vždy aktuální stav. Zkus <code>df.columns = [...]</code> — read-only property je pro zápis zavřená.
+</div>
+
+<h2>6. <code>@staticmethod</code> vs <code>@classmethod</code> vs obyčejná metoda</h2>
 <table>
   <tr><th></th><th>První parametr</th><th>Přístup k</th><th>Typické použití</th></tr>
   <tr><td>obyčejná metoda</td><td><code>self</code> (instance)</td><td>stav instance</td><td>většina logiky</td></tr>
@@ -110,9 +313,104 @@ TableName.from_full_name("main.sales.orders")</code></pre>
   <code>@property</code> — proto se píšou bez závorek.
 </div>
 
-<h2>5. <code>@dataclass</code> — třída pro data bez boilerplate</h2>
-<p>V lekci 01 jsi u <code>Money</code> ručně psal <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>. Dataclass je vygeneruje z anotací:</p>
-<pre><code>from dataclasses import dataclass, field, replace
+<h3><code>@classmethod</code> a podtřídy — proč <code>cls</code></h3>
+<pre><code>class Point:
+    def __init__(self, x: int, y: int) -&gt; None:
+        self.x, self.y = x, y
+
+    @classmethod
+    def from_str(cls, text: str) -&gt; "Point":
+        x, y = text.split(",")
+        return cls(int(x), int(y))        # cls = třída, na které se volá
+
+class Point3(Point):
+    pass
+
+print(type(Point.from_str("1,2")).__name__, type(Point3.from_str("1,2")).__name__)</code></pre>
+<pre class="output">Point Point3</pre>
+<p>Kdyby v metodě stálo natvrdo <code>Point(...)</code>, podtřída by dostala zpět nadřazený typ. Známé příklady ze stdlib:
+<code>datetime.fromisoformat(...)</code>, <code>dict.fromkeys(...)</code>. <code>@staticmethod</code> je naopak obyčejná funkce uložená ve jmenném
+prostoru třídy — nepotřebuje ani instanci, ani třídu; pokud ji nikdy nevoláš přes třídu, patří spíš jako funkce do modulu.</p>
+
+<h2>7. <code>__repr__</code> a <code>__str__</code></h2>
+<p><code>__repr__</code> je jednoznačná „ladicí“ reprezentace (co vidíš v REPLu, v logu přes <code>!r</code> a uvnitř kolekcí),
+<code>__str__</code> pohledná pro uživatele (<code>print</code>). Když chybí <code>__str__</code>, použije se <code>__repr__</code>.
+Konvence: repr vypadá jako kód, kterým objekt vytvoříš.</p>
+<pre><code>class Money:
+    def __init__(self, amount: int, currency: str) -&gt; None:
+        self.amount, self.currency = amount, currency
+
+    def __repr__(self) -&gt; str:
+        return f"Money({self.amount!r}, {self.currency!r})"
+
+    def __str__(self) -&gt; str:
+        return f"{self.amount} {self.currency}"
+
+m = Money(100, "CZK")
+print(m, [m], repr(m))</code></pre>
+<pre class="output">100 CZK [Money(100, 'CZK')] Money(100, 'CZK')</pre>
+<p>Bez vlastního <code>__repr__</code> dostaneš nic neříkající <code>&lt;__main__.Money object at 0x...&gt;</code> — hlavní důvod, proč
+je dataclass pohodlná.</p>
+
+<h2>8. Kompozice vs dědičnost (stručně)</h2>
+<ul>
+  <li><strong>Dědičnost</strong> = „<em>je</em> to speciální druh“ (<code>CsvLoader</code> <em>je</em> <code>Loader</code>). Podtřída přebírá všechno z předka
+      a pevně se na něj váže.</li>
+  <li><strong>Kompozice</strong> = „<em>má</em> to“ (<code>Pipeline</code> <em>má</em> <code>Reader</code> a <code>Writer</code>). Objekt drží jiné objekty v atributech
+      a deleguje na ně práci.</li>
+</ul>
+<pre><code>class Reader:
+    def read(self) -&gt; list[int]:
+        return [1, 2, 3]
+
+class Pipeline:
+    def __init__(self, reader: Reader) -&gt; None:
+        self._reader = reader                 # kompozice: dostane hotovou závislost
+
+    def run(self) -&gt; int:
+        return sum(self._reader.read())
+
+print(Pipeline(Reader()).run())</code></pre>
+<pre class="output">6</pre>
+<div class="box tip">
+  <strong class="title">Pravidlo palce</strong>
+  Když váháš, začni kompozicí — závislost jde snadno vyměnit (v testu za mock). Dědičnost použij, když opravdu platí „je“
+  a potřebuješ společné rozhraní. Podrobně v <a href="04_inheritance_abc.html">lekci 04 Dědičnost &amp; ABC</a>.
+</div>
+
+<h2>9. <code>__slots__</code> (stručně)</h2>
+<p>Běžná instance drží atributy v dictu (<code>vars(obj)</code>), takže můžeš kdykoli přidat nový atribut — i překlepem.
+<code>__slots__</code> pevně vyjmenuje povolené atributy: instance je menší (bez dictu) a překlep skončí chybou.</p>
+<pre><code>class P:
+    __slots__ = ("x", "y")
+
+    def __init__(self, x: int, y: int) -&gt; None:
+        self.x, self.y = x, y
+
+p = P(1, 2)
+p.z = 3</code></pre>
+<pre class="output">AttributeError: 'P' object has no attribute 'z' and no __dict__ for setting new attributes</pre>
+<p>Smysl to má až u milionů malých objektů. U dataclass stačí <code>@dataclass(slots=True)</code> (Python 3.10+).
+Omezení: s <code>slots=True</code> nefunguje <code>@cached_property</code> a vícenásobná dědičnost se sloty je problematická. Pro většinu kódu to nepotřebuješ.</p>
+
+<h2>10. <code>@dataclass</code> — třída pro data bez boilerplate</h2>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Dataclass je jako předtlačený formulář: jen vyjmenuješ políčka a jejich typ, o zbytek (vyplňování, výpis, porovnání
+dvou formulářů) se postará Python. Nemusíš ručně psát <code>__init__</code>, <code>__repr__</code> ani <code>__eq__</code>.
+  <pre><code>from dataclasses import dataclass
+
+@dataclass
+class Tabulka:
+    nazev: str
+    radku: int = 0
+
+print(Tabulka("orders", 5))</code></pre>
+  <pre class="output">Tabulka(nazev='orders', radku=5)</pre>
+</div>
+<p>V lekci 01 jsi u <code>Money</code> ručně psal <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>. Dataclass je vygeneruje z <strong>anotací</strong>
+na úrovni třídy (<code>nazev: typ</code> nebo <code>nazev: typ = default</code>). Anotace určují pořadí a názvy polí; typy se za běhu <em>nekontrolují</em>.</p>
+<pre><code>from dataclasses import dataclass, field, fields, replace
 
 @dataclass
 class Cfg:
@@ -162,23 +460,227 @@ Col("a").name = "b"</code></pre>
   typy, defaulty a validaci na jednom místě. V produkčních repech je typické: YAML/JSON → <code>Config.from_dict(...)</code> → dataclass → předání do konstruktoru loaderu.
 </div>
 
-<h2>6. Atribut třídy vs atribut instance</h2>
-<pre><code>class Reader:
-    DEFAULT_OPTIONS: ClassVar[dict[str, str]] = {"header": "true"}   # sdílí VŠECHNY instance
+<h3>Pořadí polí — pole s defaultem nesmí být před polem bez defaultu</h3>
+<p>Vygenerovaný <code>__init__</code> má stejná pravidla jako obyčejná funkce: povinné parametry nejdřív, volitelné potom.</p>
+<pre class="bad"><code>@dataclass
+class Bad:
+    file_format: str = "csv"
+    name: str                    # povinné pole za polem s defaultem</code></pre>
+<pre class="output">TypeError: non-default argument 'name' follows default argument</pre>
+<pre class="good"><code>@dataclass
+class Good:
+    name: str                    # povinná napřed
+    file_format: str = "csv"     # volitelná potom</code></pre>
+<p>Když chceš pořadí z jiného důvodu, použij <code>kw_only</code> (níže). Dědičnost pořadí komplikuje: pole předka jdou první,
+takže předek s defaultem + potomek bez defaultu padá na stejné chybě.</p>
 
-    def __init__(self, options=None):
-        self._options = {**self.DEFAULT_OPTIONS, **(options or {})}   # vlastní kopie pro instanci</code></pre>
-<div class="box trap">
-  <strong class="title">Zrada</strong>
-  <code>self.DEFAULT_OPTIONS["sep"] = ";"</code> by změnilo dict pro všechny instance (je jen jeden). Proto se z class
-  atributu vždy dělá kopie.
+<h3><code>field()</code> — parametry <code>repr</code>, <code>compare</code>, <code>init</code></h3>
+<table>
+  <tr><th>Parametr</th><th>Výchozí</th><th>Co dělá</th><th>Kdy</th></tr>
+  <tr><td><code>default</code> / <code>default_factory</code></td><td>—</td><td>výchozí hodnota / továrna na ni</td><td>mutable default → vždy factory</td></tr>
+  <tr><td><code>repr=False</code></td><td>True</td><td>pole se nezobrazí v <code>repr</code></td><td>tokeny, hesla, velké seznamy</td></tr>
+  <tr><td><code>compare=False</code></td><td>True</td><td>pole se ignoruje v <code>==</code>, <code>&lt;</code>, hash</td><td>technická pole (čas vytvoření, <code>run_id</code>)</td></tr>
+  <tr><td><code>init=False</code></td><td>True</td><td>pole <em>není</em> parametr <code>__init__</code></td><td>odvozené hodnoty počítané v <code>__post_init__</code></td></tr>
+  <tr><td><code>kw_only=True</code></td><td>False</td><td>pole lze předat jen jménem</td><td>volitelná „nastavení“</td></tr>
+</table>
+<pre><code>@dataclass
+class Job:
+    name: str
+    token: str = field(repr=False)             # nikdy do logu
+    run_id: int = field(default=0, compare=False)
+
+a = Job("etl", "s3cr3t", run_id=1)
+b = Job("etl", "s3cr3t", run_id=2)
+print(a)
+print(a == b)</code></pre>
+<pre class="output">Job(name='etl', run_id=1)
+True</pre>
+<pre><code>@dataclass
+class Col:
+    name: str
+    data_type: str = "string"
+    ddl: str = field(init=False, repr=False)    # není parametr __init__
+
+    def __post_init__(self) -&gt; None:
+        self.ddl = f"{self.name} {self.data_type.upper()}"
+
+c = Col("id")
+print(c, c.ddl)</code></pre>
+<pre class="output">Col(name='id', data_type='string') id STRING</pre>
+
+<h3><code>order=True</code> — řazení instancí</h3>
+<p>Vygeneruje <code>&lt;</code>, <code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>; porovnává se jako n-tice polí v pořadí deklarace (a respektuje <code>compare=False</code>).</p>
+<pre><code>@dataclass(order=True)
+class Version:
+    major: int
+    minor: int = 0
+
+print(Version(1, 2) &lt; Version(1, 10))
+print(sorted([Version(2), Version(1, 5), Version(1)]))</code></pre>
+<pre class="output">True
+[Version(major=1, minor=0), Version(major=1, minor=5), Version(major=2, minor=0)]</pre>
+
+<h3><code>kw_only</code> — jen pojmenované argumenty</h3>
+<p>Pole označená <code>kw_only</code> se odstraní z pravidla o pořadí a nejdou zadat pozičně. U konfigurací s mnoha poli to předchází
+záměně <code>Opts(",", "true")</code> a umožní libovolné pořadí defaultů.</p>
+<pre><code>@dataclass(kw_only=True)
+class Opts:
+    header: bool = True
+    sep: str = ","
+    path: str                    # povinné za volitelnými — kw_only to dovolí
+
+print(Opts(path="/a"))
+Opts("/a")</code></pre>
+<pre class="output">Opts(header=True, sep=',', path='/a')
+TypeError: Opts.__init__() takes 1 positional argument but 2 were given</pre>
+<p>Jen některá pole: <code>field(kw_only=True)</code> nebo pseudo-pole <code>_: KW_ONLY</code> (z <code>dataclasses</code>) — vše za ním je kw-only.</p>
+
+<h3><code>InitVar</code> — parametr <code>__init__</code>, který se neuloží</h3>
+<p>Hodí se pro vstup, který je potřeba jen k výpočtu jiného pole. Hodnota se předá do <code>__post_init__</code> a pole nevznikne.</p>
+<pre><code>from dataclasses import InitVar
+
+@dataclass
+class Conn:
+    host: str
+    password: InitVar[str]
+    token: str = field(init=False, repr=False)
+
+    def __post_init__(self, password: str) -&gt; None:
+        self.token = f"tok-{len(password)}"
+
+c = Conn("db", "secret")
+print(c, hasattr(c, "password"), c.token)</code></pre>
+<pre class="output">Conn(host='db') False tok-6</pre>
+
+<h3><code>ClassVar</code> v dataclass</h3>
+<p>Dataclass vezme <em>každou</em> anotaci jako pole. Co má zůstat atributem třídy (konstanta, počítadlo), označ <code>ClassVar</code> — pak
+se nestane parametrem <code>__init__</code>, nezobrazí se v <code>repr</code> ani se neporovnává.</p>
+<pre><code>from typing import ClassVar
+
+@dataclass
+class Src:
+    SUPPORTED: ClassVar[frozenset[str]] = frozenset({"csv", "json"})
+    name: str
+    file_format: str = "csv"
+
+print([f.name for f in fields(Src)])
+print(Src("a"), Src.SUPPORTED == frozenset({"csv", "json"}))</code></pre>
+<pre class="output">['name', 'file_format']
+Src(name='a', file_format='csv') True</pre>
+<p>(<code>fields</code> se importuje z <code>dataclasses</code> stejně jako <code>field</code>.)</p>
+
+<h3><code>asdict</code> a <code>astuple</code></h3>
+<p>Převedou instanci na <code>dict</code> / <code>tuple</code>, <strong>rekurzivně</strong> (vnořené dataclassy a seznamy se také převedou, obsah se kopíruje).
+Typicky pro serializaci do JSON/YAML nebo pro Spark.</p>
+<pre><code>from dataclasses import asdict, astuple
+
+@dataclass
+class Column:
+    name: str
+    nullable: bool = True
+
+@dataclass
+class Schema:
+    table: str
+    columns: list[Column]
+
+s = Schema("orders", [Column("id", False), Column("amount")])
+print(asdict(s))
+print(astuple(Column("id", False)))</code></pre>
+<pre class="output">{'table': 'orders', 'columns': [{'name': 'id', 'nullable': False}, {'name': 'amount', 'nullable': True}]}
+('id', False)</pre>
+<p>Opačně (dict → dataclass) se používá rozbalení <code>**</code>; neznámý klíč selže:</p>
+<pre><code>Column(**{"name": "id", "nullable": False})
+Column(**{"name": "id", "unknown": 1})</code></pre>
+<pre class="output">TypeError: Column.__init__() got an unexpected keyword argument 'unknown'</pre>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Dataclass je „schéma pro jeden řádek“, podobně jako <code>StructType</code> popisuje řádky DataFrame. Seznam dataclass lze předat jako
+  <code>spark.createDataFrame([asdict(r) for r in rows])</code>. <code>pyspark.sql.Row</code> je naproti tomu n-tice s názvy polí, bez typů a validace.
+  Frozen dataclass se navíc hodí jako konfigurace předaná executorům — nemůže se omylem změnit.
 </div>
+
+<h3><code>__eq__</code> a <code>__hash__</code> — souvislost s <code>frozen</code></h3>
+<p>Pravidlo Pythonu: kdo definuje <code>__eq__</code>, ztrácí zděděný <code>__hash__</code> (rovné objekty musí mít stejný hash, a to u měnitelných nejde zaručit).
+Dataclass to respektuje:</p>
+<table>
+  <tr><th><code>eq</code></th><th><code>frozen</code></th><th><code>__hash__</code></th><th>Důsledek</th></tr>
+  <tr><td>True (default)</td><td>False (default)</td><td><code>None</code></td><td>nejde do <code>set</code> ani jako klíč <code>dict</code></td></tr>
+  <tr><td>True</td><td>True</td><td>vygenerovaný z polí</td><td>hashovatelný</td></tr>
+  <tr><td>False</td><td>—</td><td>zděděný z <code>object</code></td><td>porovnání i hash podle identity</td></tr>
+  <tr><td>True</td><td>False + <code>unsafe_hash=True</code></td><td>vygenerovaný</td><td>na vlastní riziko: nesmíš pole po vložení do setu měnit</td></tr>
+</table>
+<pre><code>@dataclass
+class A:
+    x: int
+
+@dataclass(frozen=True)
+class B:
+    x: int
+    tags: list[str] = field(default_factory=list)
+
+hash(A(1))</code></pre>
+<pre class="output">TypeError: unhashable type: 'A'</pre>
+<p>Frozen je „mělký“: zamyká přiřazení k polím, ne obsah. Hash se počítá z hodnot polí, takže frozen dataclass s <code>list</code> uvnitř
+spadne při <code>hash()</code>:</p>
+<pre><code>hash(B(1))</code></pre>
+<pre class="output">TypeError: unhashable type: 'list'</pre>
+<p>Řešení: v frozen dataclass používej neměnné typy (<code>tuple</code>, <code>frozenset</code>) nebo pole vyřaď z hashe přes <code>field(hash=False)</code> / <code>compare=False</code>.
+Upravit frozen instanci můžeš jen kopií: <code>replace(obj, x=2)</code>.</p>
+
+<h2>11. Dataclass vs NamedTuple vs dict vs pydantic</h2>
+<table>
+  <tr><th></th><th><code>dict</code></th><th><code>NamedTuple</code></th><th><code>@dataclass</code></th><th>pydantic <code>BaseModel</code></th></tr>
+  <tr><td>Přístup k poli</td><td><code>d["k"]</code></td><td><code>t.k</code> i <code>t[0]</code></td><td><code>o.k</code></td><td><code>o.k</code></td></tr>
+  <tr><td>Typy / IDE napovídání</td><td>ne (nebo <code>TypedDict</code>)</td><td>ano</td><td>ano</td><td>ano</td></tr>
+  <tr><td>Kontrola typů za běhu</td><td>ne</td><td>ne</td><td>ne (jen <code>__post_init__</code> ručně)</td><td>ano, včetně převodu <code>"10"</code> → <code>10</code></td></tr>
+  <tr><td>Měnitelnost</td><td>měnitelný</td><td>neměnný</td><td>měnitelný, <code>frozen=True</code> pro neměnný</td><td>měnitelný (<code>frozen</code> lze zapnout)</td></tr>
+  <tr><td>Rozbalení <code>a, b = x</code></td><td>jen klíče</td><td>ano</td><td>ne</td><td>ne</td></tr>
+  <tr><td>Defaulty, metody</td><td>ne</td><td>defaulty ano, metody ano</td><td>ano</td><td>ano</td></tr>
+  <tr><td>Závislost</td><td>stdlib</td><td>stdlib</td><td>stdlib</td><td>externí balíček</td></tr>
+  <tr><td>Typické použití</td><td>surový JSON/YAML, rychlý skript</td><td>malé neměnné záznamy, návratové hodnoty</td><td><strong>interní konfigurace a doménové objekty</strong></td><td>vstup zvenku (API, uživatelské soubory), kde chceš validaci</td></tr>
+</table>
+<pre><code>from typing import NamedTuple
+
+class Point(NamedTuple):
+    x: int
+    y: int
+
+p = Point(1, 2)
+x, y = p
+print(p, p == (1, 2), p.x, p[1])</code></pre>
+<pre class="output">Point(x=1, y=2) True 1 2</pre>
+<pre><code># pydantic v2 (externí balíček: pip install pydantic)
+from pydantic import BaseModel
+
+class Cfg(BaseModel):
+    retries: int
+
+print(Cfg(retries="10"))     # řetězec se převede na int; "abc" by vyhodilo ValidationError</code></pre>
+<pre class="output">retries=10</pre>
+<div class="box tip">
+  <strong class="title">Kdy co</strong>
+  Data ze zdroje, kterým nevěříš (API, ručně psaný YAML) → pydantic, nebo dict + validace do dataclass. Vlastní konfigurace a doménové
+  objekty → dataclass (<code>frozen=True</code>, kde to jde). Malý neměnný záznam, který chceš rozbalovat → <code>NamedTuple</code>.
+  Dict nech pro skutečně dynamická data.
+</div>
+
+<h2>12. Typické chyby — rychlý přehled</h2>
+<table>
+  <tr><th>Symptom</th><th>Příčina</th><th>Řešení</th></tr>
+  <tr><td><code>non-default argument 'x' follows default argument</code></td><td>povinné pole za polem s defaultem</td><td>přeskupit, nebo <code>kw_only=True</code></td></tr>
+  <tr><td><code>mutable default ... use default_factory</code></td><td><code>= []</code>, <code>= {}</code> v dataclass</td><td><code>field(default_factory=...)</code></td></tr>
+  <tr><td>Změna v jedné instanci se projeví v jiné</td><td>mutable třídní atribut / sdílený default v obyčejné třídě</td><td>vytvořit v <code>__init__</code></td></tr>
+  <tr><td><code>unhashable type</code></td><td>dataclass s <code>eq=True</code> bez <code>frozen</code>, nebo list v poli frozen dataclass</td><td><code>frozen=True</code> + <code>tuple</code></td></tr>
+  <tr><td><code>RecursionError</code> v setteru</td><td>v setteru <code>self.name = ...</code> místo <code>self._name</code></td><td>zapisovat do <code>_name</code></td></tr>
+  <tr><td><code>FrozenInstanceError</code></td><td>přiřazení do frozen instance (i v <code>__post_init__</code>)</td><td><code>replace(...)</code> nebo <code>object.__setattr__(self, ...)</code> v <code>__post_init__</code></td></tr>
+</table>
 
 <h2>Shrnutí pro cvičení</h2>
 <ul>
-  <li><code>ColumnSpec</code> — frozen dataclass, 3 pole, metoda <code>to_ddl</code>.</li>
-  <li><code>TableName</code> — <code>_private</code> atributy, read-only property, setter s validací, staticmethod, classmethod.</li>
-  <li><code>SourceConfig</code> — dataclass s <code>default_factory</code>, <code>__post_init__</code>, <code>from_dict</code> (classmethod), <code>with_option</code> (<code>replace</code>).</li>
+  <li><code>ColumnSpec</code> — frozen dataclass, 3 pole (jedno s defaultem na konci), metoda <code>to_ddl</code>; frozen + <code>eq</code> → hashovatelný (kapitola 10, <code>__eq__</code> a <code>__hash__</code>).</li>
+  <li><code>TableName</code> — <code>_private</code> atributy (4), read-only property (5), setter s validací zapisující do <code>_table</code> (5), vypočítaná property <code>full_name</code> (neukládá se do <code>vars</code>), <code>staticmethod</code> volaný na třídě a <code>classmethod</code> s <code>cls(...)</code> kvůli podtřídám (6), vlastní <code>__repr__</code> (7), třídní atribut s <code>ClassVar</code> (3).</li>
+  <li><code>SourceConfig</code> — pořadí polí a <code>default_factory</code> (10), <code>__post_init__</code> pro validaci a normalizaci, <code>from_dict</code> (classmethod, <code>**</code> rozbalení, neznámý klíč → <code>TypeError</code>, vstup se nemění), <code>with_option</code> (<code>replace</code> a nový slovník místo změny původního).</li>
 </ul>
 
 <footer class="next"><a href="01_python_basics.html">← 01 Python basics</a><a href="03_pyspark_transformations.html">03 PySpark transformace →</a></footer>

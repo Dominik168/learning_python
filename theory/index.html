@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>learning_vigre — teorie</title>
+<title>learning_python — teorie</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -17,9 +17,10 @@
   <a href="05_timezones.html">05 Časové zóny</a>
   <a href="06_logging.html">06 Logging</a>
   <a href="testing.html">Testování</a>
+  <a href="#capstone">Capstone</a>
 </nav>
 <main>
-<h1>learning_vigre</h1>
+<h1>learning_python</h1>
 <p class="subtitle">Z notebooků do „plain Python“ software-engineering stylu — pro data engineera, který zná Spark.</p>
 
 <h2>Jak s repem pracovat</h2>
@@ -33,9 +34,9 @@
   <tr><td><code>check_cviceni.py</code></td><td>Tabulka progressu po lekcích.</td></tr>
 </table>
 
-<span class="label">Příkazy (spouštěj z adresáře learning_vigre)</span>
+<span class="label">Příkazy (spouštěj z adresáře learning_python)</span>
 <pre><code># aktivace virtualenvu (jednou za terminál)
-..\.venv\Scripts\Activate.ps1
+.venv\Scripts\Activate.ps1
 
 pytest                                        # unit + integration (referenční řešení)
 pytest tests/exercises/test_00_datatypes.py -v  # moje cvičení k lekci 00
@@ -58,9 +59,30 @@ black . ; isort .                             # formátování (line-length 120)
   <a class="card" href="02_classes_dataclasses.html"><h3>02 Třídy &amp; dataclassy</h3><p>__init__, _private, @property, @staticmethod, @classmethod, @dataclass, field(default_factory).</p></a>
   <a class="card" href="03_pyspark_transformations.html"><h3>03 PySpark transformace</h3><p>Dependency injection SparkSession, transformace jako třídy, TYPE_CHECKING, Protocol.</p></a>
   <a class="card" href="04_inheritance_abc.html"><h3>04 Dědičnost &amp; ABC</h3><p>ABC, @abstractmethod, Template Method, super(), loader pattern, polymorfismus.</p></a>
-  <a class="card" href="05_timezones.html"><h3>05 Časové zóny</h3><p>Naive vs aware datetime, zoneinfo, DST díra a dvojznačná hodina, Spark to_utc_timestamp.</p></a>
-  <a class="card" href="06_logging.html"><h3>06 Logging</h3><p>Proč nikdy print(), loggery, handlery, lazy formátování, logger.exception, caplog.</p></a>
-  <a class="card" href="testing.html"><h3>Testování</h3><p>pytest, fixtures, parametrize, MagicMock, patch, spec — průřezově pro všechny lekce.</p></a>
+  <a class="card" href="05_timezones.html"><h3>05 Časové zóny</h3><p>Naive vs aware datetime, UTC, zoneinfo, DST (díra a fold), počítání s časem, Spark session time zone a to_utc_timestamp.</p></a>
+  <a class="card" href="06_logging.html"><h3>06 Logging</h3><p>Proč nikdy print(), loggery, handlery, hierarchie a propagate, lazy formátování, exc_info, tajemství, dekorátor, caplog.</p></a>
+  <a class="card" href="testing.html"><h3>Testování</h3><p>pytest od základů, fixtures, parametrize, mark, MagicMock, patch, TDD, coverage a úvod do GitHub Actions CI.</p></a>
+</div>
+
+<h2 id="capstone">Závěrečný projekt: ingestní pipeline pro maloobchod</h2>
+<p>Po lekcích 00 až 06 postavíš v <code>capstone_project/</code> pipeline, která načte denní tržby ze dvou prodejen (Praha, Berlín),
+zahodí neplatné řádky, převede časy na UTC, spojí zdroje a spočítá tržby za produkt. Projekt je <strong>bez hotového řešení</strong>:
+dostaneš kostru s TODO, data a hotové testy.</p>
+<table>
+  <tr><th>Část capstonu</th><th>Co potřebuješ z lekce</th></tr>
+  <tr><td><code>config.py</code> (<code>SourceConfig</code>)</td><td><a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a></td></tr>
+  <tr><td><code>loaders/base_loader.py</code>, <code>csv_loader.py</code></td><td><a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a></td></tr>
+  <tr><td>filtrování, <code>union</code>, <code>groupBy</code></td><td><a href="03_pyspark_transformations.html">03 PySpark transformace</a></td></tr>
+  <tr><td>převod do UTC</td><td><a href="05_timezones.html">05 Časové zóny</a></td></tr>
+  <tr><td>WARNING logy zahozených řádků</td><td><a href="06_logging.html">06 Logging</a></td></tr>
+</table>
+<div class="cards">
+  <a class="card" href="../capstone_project/guide/guide.html"><h3>Průvodce capstonem</h3><p>Krok za krokem: cíl a nápověda u každého kroku.</p></a>
+  <a class="card" href="../capstone_project/README.md"><h3>Zadání (README)</h3><p>Architektura, spouštění testů, postup <code>python check_progress.py</code>.</p></a>
+</div>
+<div class="box tip">
+  <strong class="title">Kdy začít</strong>
+  Dokonči aspoň lekce 02 až 06, ideálně všechny. Spouštěj z <code>capstone_project/</code>: <code>pip install -e ".[dev,spark]"</code>, pak <code>pytest tests/ -v</code>.
 </div>
 
 <h2>Slovníček: notebook → produkční Python</h2>

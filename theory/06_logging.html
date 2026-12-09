@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>06 Logging — learning_vigre</title>
+<title>06 Logging — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -22,7 +22,37 @@
 <h1>06 — Logging (nikdy <code>print()</code>)</h1>
 <p class="subtitle">Cvičení: <code>src/06_logging/cviceni.py</code> · testy: <code>pytest tests/exercises/test_06_logging.py -v</code></p>
 
+<h2>Jednoduše: o co tu jde</h2>
+<p>Když program běží v noci na clusteru, nikdo se nedívá na obrazovku. Jediné, co po něm zůstane, je <strong>log</strong> — zápisy o tom, co program dělal.
+Python na to má modul <code>logging</code>: každý zápis má čas, jméno místa v kódu a důležitost (od drobné poznámky po vážnou chybu).
+Díky tomu při pádu jobu rychle najdeš, co a kde se pokazilo, a v produkci zapneš jen důležité zprávy.
+Data engineer to potřebuje, protože většina chyb se řeší zpětně z logů, ne za běhu.</p>
+<table>
+  <tr><th>Pojem</th><th>Co to je</th><th>Přirovnání</th></tr>
+  <tr><td>logger</td><td>objekt, přes který zapisuješ zprávy</td><td>deník, do kterého se píše s důležitostí zápisu</td></tr>
+  <tr><td>úroveň (DEBUG … CRITICAL)</td><td>důležitost zprávy</td><td>od „poznámka na okraj“ po „hoří!“</td></tr>
+  <tr><td>handler</td><td>určuje, kam se zpráva zapíše (konzole, soubor)</td><td>poštovní schránka, kam deník doručí</td></tr>
+  <tr><td>formatter</td><td>určuje, jak zpráva vypadá</td><td>šablona řádku v deníku: datum, autor, text</td></tr>
+  <tr><td>root logger</td><td>společný kořen všech loggerů</td><td>hlavní redakce, kam míří všechny reportáže</td></tr>
+  <tr><td><code>propagate</code></td><td>zpráva se předá i loggeru výš</td><td>kopie hlášení pro šéfa oddělení</td></tr>
+  <tr><td><code>caplog</code></td><td>pytest nástroj, který chytá zprávy v testu</td><td>magnetofon, který nahrává, co se zalogovalo</td></tr>
+  <tr><td>dekorátor</td><td>obal kolem funkce, který přidá chování</td><td>dárkový papír, který se přidá ke každé krabici</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Čti nejdřív kapitoly 1, 2 a 6 (proč ne <code>print</code>, základní příklad, úrovně) a pak kapitolu 8 (co nelogovat). Kapitolu 3 (hierarchie a <code>propagate</code>)
+  a kapitoly 9 až 11 (dekorátor, testování, adapter) můžeš na první čtení přeskočit a vrátit se k nim při cvičení.
+</div>
+
 <h2>1. Proč ne <code>print()</code></h2>
+<p>V notebooku je <code>print(df.count())</code> v pořádku — vidíš výstup hned pod buňkou. Job na clusteru ale běží v noci bez tebe
+a jediné, co po něm zůstane, jsou <strong>logy</strong>. Potřebuješ v nich vidět <em>kdy</em>, <em>kdo</em> (modul), <em>jak závažně</em> a <em>co</em>.
+<code>print</code> dává jen text; <code>logging</code> přidá metadata a dá se přepnout bez změny kódu.</p>
+<div class="box why">
+  <strong class="title">Pravidlo repa</strong>
+  Ve zdrojovém kódu (<code>src/</code>) nikdy <code>print()</code>. Test <code>test_record_processor_never_prints</code> to hlídá pomocí
+  <code>capsys</code> — pokud <code>RecordProcessor.process</code> cokoli vytiskne, spadne.
+</div>
 <table>
   <tr><th></th><th><code>print()</code></th><th><code>logging</code></th></tr>
   <tr><td>Úrovně (DEBUG/INFO/WARNING/ERROR)</td><td>ne</td><td>ano — v produkci zapneš INFO, při ladění DEBUG</td></tr>
@@ -55,6 +85,43 @@ Traceback (most recent call last):
     ~~^~~
 ZeroDivisionError: division by zero</pre>
 
+<p>Krok po kroku, co ten kód udělá:</p>
+<ol>
+  <li><code>basicConfig(...)</code> nastaví <strong>root logger</strong>: úroveň INFO, jeden handler do <code>stdout</code>, formát zprávy.</li>
+  <li><code>getLogger("pipeline.loaders.csv")</code> vrátí (nebo vytvoří) logger tohoto jména. Nemá vlastní handler ani úroveň.</li>
+  <li><code>log.debug(...)</code> se zahodí: DEBUG (10) je pod INFO (20), které zdědí od root loggeru.</li>
+  <li><code>log.info("Loaded %d rows from %s", 120, "prague.csv")</code> dosadí argumenty a zpráva doputuje k handleru na root loggeru.</li>
+  <li><code>log.exception(...)</code> uvnitř <code>except</code> přidá traceback (více v kap. 7).</li>
+</ol>
+
+<h3>Úrovně jsou čísla</h3>
+<table>
+  <tr><th>Úroveň</th><th>Číslo</th><th>Metoda</th></tr>
+  <tr><td><code>DEBUG</code></td><td>10</td><td><code>logger.debug</code></td></tr>
+  <tr><td><code>INFO</code></td><td>20</td><td><code>logger.info</code></td></tr>
+  <tr><td><code>WARNING</code></td><td>30</td><td><code>logger.warning</code> (default root loggeru)</td></tr>
+  <tr><td><code>ERROR</code></td><td>40</td><td><code>logger.error</code>, <code>logger.exception</code></td></tr>
+  <tr><td><code>CRITICAL</code></td><td>50</td><td><code>logger.critical</code></td></tr>
+</table>
+<p>Zpráva projde, když je její číslo ≥ úroveň loggeru. Proto <code>setLevel(logging.INFO)</code> pustí INFO, WARNING, ERROR
+(a CRITICAL), ale ne DEBUG.</p>
+<div class="box trap">
+  <strong class="title">Zrada: bez konfigurace se INFO neděje</strong>
+  Root logger má výchozí úroveň <code>WARNING</code> a bez <code>basicConfig</code> nemá žádný handler. <code>logger.info("...")</code>
+  proto nevypíše <em>nic</em> a <code>logger.warning("...")</code> vypíše jen holou zprávu na stderr (záchranný „last resort“ handler).
+  Začátečník pak říká: „logging nefunguje“.
+</div>
+
+<h3>Co všechno můžeš dostat do formátu</h3>
+<table>
+  <tr><th>Atribut</th><th>Význam</th><th>Příklad</th></tr>
+  <tr><td><code>%(asctime)s</code></td><td>čas vzniku zprávy</td><td><code>2026-07-01 12:00:00,123</code></td></tr>
+  <tr><td><code>%(levelname)s</code></td><td>název úrovně (<code>%(levelname)-8s</code> = zarovnáno na 8 znaků)</td><td><code>WARNING</code></td></tr>
+  <tr><td><code>%(name)s</code></td><td>jméno loggeru</td><td><code>pipeline.loaders.csv</code></td></tr>
+  <tr><td><code>%(message)s</code></td><td>hotová zpráva (po dosazení argumentů)</td><td><code>Loaded 120 rows</code></td></tr>
+  <tr><td><code>%(funcName)s</code>, <code>%(lineno)d</code></td><td>funkce a řádek, odkud se logovalo</td><td><code>process</code>, <code>42</code></td></tr>
+</table>
+
 <h2>3. Architektura: logger → handler → formatter</h2>
 <pre><code>logger "pipeline.loaders.csv"  ──propagate──▶  logger "pipeline"  ──▶  root logger
    │ level                                                              │ handlers
@@ -66,6 +133,66 @@ ZeroDivisionError: division by zero</pre>
   <tr><td><code>Formatter</code></td><td><em>Jak</em> zpráva vypadá.</td></tr>
   <tr><td><code>propagate</code></td><td>Zpráva jde i do handlerů rodičovských loggerů (až k root). Default <code>True</code>.</td></tr>
 </table>
+
+<h3>Cesta jedné zprávy</h3>
+<ol>
+  <li>Zavoláš <code>logger.info(...)</code>. Logger porovná číslo úrovně s <em>efektivní úrovní</em> (viz níž). Pod úrovní → konec.</li>
+  <li>Vznikne <code>LogRecord</code> (zpráva, úroveň, čas, jméno…).</li>
+  <li>Každý handler loggeru porovná <em>svou</em> úroveň, přes <code>Formatter</code> vyrobí text a zapíše ho.</li>
+  <li>Je-li <code>propagate=True</code>, předá se záznam <strong>rodičovskému loggeru</strong> (jeho handlery; úroveň rodiče se už nekontroluje, jen úrovně jeho handlerů).</li>
+</ol>
+
+<h3>Hierarchie jmen</h3>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Loggery jsou jako firemní oddělení: <code>pipeline.loaders.csv</code> je tým pod oddělením <code>pipeline</code>, to pod ředitelstvím (root).
+  Když tým nemá vlastní pravidlo, řídí se nejbližším šéfem. <code>propagate</code> je kopie hlášení šéfovi: vypneš-li ji, hlášení zůstane v týmu.
+  <pre><code>import logging
+logging.basicConfig(level=logging.INFO)
+
+tym = logging.getLogger("pipeline.loaders.csv")
+print(tym.getEffectiveLevel())    # 20, zdědil INFO od root
+logging.getLogger("pipeline").setLevel(logging.DEBUG)
+print(tym.getEffectiveLevel())    # 10, nově se řídí oddělením pipeline</code></pre>
+</div>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Loggery jsou jako firemní oddělení: <code>pipeline.loaders.csv</code> je tým, který patří pod <code>pipeline</code>, ten pod ředitelství (root).
+  Když tým nemá vlastní pravidlo, řídí se nejbližším šéfem. <code>propagate</code> je jako kopie hlášení šéfovi: vypneš-li ji, hlášení zůstane v týmu.
+  <pre><code>import logging
+logging.basicConfig(level=logging.INFO)
+
+tym = logging.getLogger("pipeline.loaders.csv")
+print(tym.getEffectiveLevel())    # 20, zdědil INFO od root
+logging.getLogger("pipeline").setLevel(logging.DEBUG)
+print(tym.getEffectiveLevel())    # 10, nově se řídí oddělením pipeline</code></pre>
+</div>
+<p>Tečky ve jménu tvoří strom: <code>pipeline.loaders.csv</code> je potomek <code>pipeline</code>, ten je potomek root loggeru.
+Logger bez vlastní úrovně (<code>NOTSET</code> = 0) použije úroveň nejbližšího předka, který ji má.</p>
+<pre><code>import logging
+logging.basicConfig(level=logging.INFO)
+
+parent = logging.getLogger("pipeline")
+child = logging.getLogger("pipeline.loaders.csv")
+print(child.level, child.getEffectiveLevel())
+parent.setLevel(logging.DEBUG)             # jedno nastavení ovlivní všechny potomky
+print(child.getEffectiveLevel())</code></pre>
+<pre class="output">0 20
+10</pre>
+<p>Výhoda: jedním <code>logging.getLogger("pipeline").setLevel(logging.DEBUG)</code> zapneš detaily pro celý tvůj balíček,
+aniž by ses dotkl cizích knihoven (<code>py4j</code>, <code>urllib3</code>).</p>
+
+<h3><code>propagate</code> a zdvojený výpis</h3>
+<pre><code>handler = logging.StreamHandler(sys.stdout)
+handler.setFormatter(logging.Formatter("%(asctime)s | %(levelname)s | %(name)s | %(message)s"))
+log = logging.getLogger("zzz")
+log.addHandler(handler)
+log.setLevel(logging.INFO)
+log.info("dup")                              # root už má handler z basicConfig(...)</code></pre>
+<pre class="output">2026-07-01 12:00:00,123 | INFO | zzz | dup
+INFO | zzz | dup</pre>
+<p>Zpráva vyšla dvakrát: jednou z handleru <code>zzz</code>, podruhé z root handleru (propagace). <code>log.propagate = False</code>
+zastaví druhý výpis — to dělá <code>configure_logger</code> v cvičení.</p>
 
 <h2>4. Knihovna vs aplikace</h2>
 <div class="grid-2">
@@ -88,6 +215,39 @@ class CsvLoader:
 <p>Konfiguruje <strong>jednou</strong>, na jednom místě.</p>
 </div>
 </div>
+<h3><code>getLogger(__name__)</code> — proč zrovna <code>__name__</code></h3>
+<p><code>__name__</code> je jméno modulu, např. <code>loaders.csv</code> nebo <code>pipeline.transforms</code>. Logger tak dostane
+hierarchické jméno podle umístění kódu <strong>zdarma a bez překlepů</strong> a ve výpisu hned vidíš, odkud zpráva pochází.
+<code>getLogger(name)</code> vrací pro stejné jméno vždy <em>stejný objekt</em> (logging si je cachuje) — není třeba logger předávat všude jako argument.</p>
+<div class="box trap">
+  <strong class="title">Zrada: <code>__main__</code></strong>
+  Když soubor spouštíš přímo (<code>python job.py</code>), je <code>__name__ == "__main__"</code>. Logger se pak jmenuje <code>__main__</code>,
+  ne <code>pipeline.job</code>, a nefunguje filtrování podle balíčku. Entrypoint proto spouštěj jako modul (<code>python -m pipeline.job</code>).
+</div>
+
+<h3>Logování ve třídách: <code>self._logger</code></h3>
+<p>Třída si logger <strong>vezme v konstruktoru</strong> (nebo si vytvoří výchozí) a uloží do soukromého atributu. Díky tomu jde
+v testu podstrčit <code>MagicMock</code>, nebo logger s <code>caplog</code>:</p>
+<pre class="good"><code>class SalesLoader:
+    def __init__(self, logger: logging.Logger | None = None) -&gt; None:
+        self._logger = logger or logging.getLogger(__name__)
+
+    def load(self, path: str) -&gt; int:
+        self._logger.info("Loading %s", path)
+        rows = 120
+        self._logger.info("Loaded %d rows", rows)
+        return rows</code></pre>
+<pre class="output">INFO | pipeline.loaders.sales | Loading /data/sales.csv
+INFO | pipeline.loaders.sales | Loaded 120 rows</pre>
+<p>(Předpokládáme modul <code>pipeline.loaders.sales</code> a <code>basicConfig</code> s formátem z kap. 2.)</p>
+<table>
+  <tr><th>Varianta</th><th>Problém</th></tr>
+  <tr><td><code>print(...)</code> ve třídě</td><td>nelze filtrovat, test nemůže ověřit úroveň</td></tr>
+  <tr><td>globální <code>logging.info(...)</code> (root logger)</td><td>žádné jméno modulu, spouští implicitní <code>basicConfig</code></td></tr>
+  <tr><td><code>self._logger = logging.getLogger("my_logger")</code></td><td>pevné jméno → mimo hierarchii balíčku</td></tr>
+  <tr><td><code>self._logger = logger or logging.getLogger(__name__)</code></td><td>OK: injektovatelný, hierarchický</td></tr>
+</table>
+
 <div class="box trap">
   <strong class="title">Notebooková zrada: zdvojené logy</strong>
   Každé spuštění buňky s <code>logger.addHandler(...)</code> přidá <em>další</em> handler → každá zpráva se vypíše 2×, 3×…
@@ -114,13 +274,113 @@ class CsvLoader:
   <tr><td><code>logger.exception</code></td><td>ERROR + traceback, jen uvnitř <code>except</code></td><td>„Failed load_sales“</td></tr>
 </table>
 
-<h2>7. Testování logů</h2>
+<h2>7. Výjimky: <code>exc_info</code> a <code>logger.exception</code></h2>
+<pre><code>try:
+    int("abc")
+except ValueError as exc:
+    log.error("A) %s", exc)                   # jen text výjimky
+    log.error("B)", exc_info=True)            # + traceback
+    log.exception("C)")                       # zkratka: ERROR + exc_info=True</code></pre>
+<pre class="output">ERROR | app | A) invalid literal for int() with base 10: 'abc'
+ERROR | app | B)
+Traceback (most recent call last):
+  File "example.py", line 3, in &lt;module&gt;
+    int("abc")
+ValueError: invalid literal for int() with base 10: 'abc'
+ERROR | app | C)
+Traceback (most recent call last):
+  File "example.py", line 3, in &lt;module&gt;
+    int("abc")
+ValueError: invalid literal for int() with base 10: 'abc'</pre>
+<table>
+  <tr><th>Volba</th><th>Co dostaneš</th><th>Kdy</th></tr>
+  <tr><td><code>log.error("... %s", exc)</code></td><td>jen text</td><td>očekávaná chyba, traceback by jen rušil</td></tr>
+  <tr><td><code>log.error("...", exc_info=True)</code></td><td>text + traceback na jakékoli úrovni</td><td>WARNING s trace</td></tr>
+  <tr><td><code>log.exception("...")</code></td><td>ERROR + traceback</td><td>standardně v <code>except</code></td></tr>
+</table>
+<div class="box trap">
+  <strong class="title">Zrady</strong>
+  <ul>
+    <li><code>logger.exception</code> mimo <code>except</code> nemá čím trace vyrobit — vypíše jen <code>NoneType: None</code>.</li>
+    <li><strong>Logni a vyšli dál</strong> (<code>raise</code>), nebo výjimku <em>ošetři</em>. Jinak se stejná chyba zaloguje na každé vrstvě znovu.</li>
+    <li>Holé <code>except Exception: pass</code> chybu pohltí bez stopy — to je nejhorší varianta.</li>
+  </ul>
+</div>
+
+<h2>8. Nelogovat tajemství</h2>
+<p>Log je často uložen „navždy“, přístupný větší skupině lidí a kopírovaný do jiných systémů. Co se jednou zaloguje, se nevrátí.</p>
+<table>
+  <tr><th>Nikdy nelogovat</th><th>Místo toho</th></tr>
+  <tr><td>hesla, tokeny, API klíče, connection stringy se secrety</td><td>zalogovat jen <em>že</em> se připojení povedlo a k jakému hostu</td></tr>
+  <tr><td>celý slovník s konfigurací (<code>%s</code> na <code>config</code>)</td><td>jmenovitě vybraná nesecret pole</td></tr>
+  <tr><td>osobní údaje (e-mail, rodné číslo, číslo účtu)</td><td>technické ID řádku, počty</td></tr>
+  <tr><td>celé řádky dat</td><td>počet řádků, klíč záznamu</td></tr>
+</table>
+<pre class="bad"><code>log.info("Connecting with %s", config)                 # config obsahuje "token": "abc123"</code></pre>
+<pre class="output">INFO | app | Connecting with {'host': 'db.example', 'token': 'abc123'}</pre>
+<pre class="good"><code>log.info("Connecting to %s (user %s)", config["host"], config["user"])</code></pre>
+<pre class="output">INFO | app | Connecting to db.example (user etl)</pre>
+<div class="box trap">
+  <strong class="title">Skryté úničky</strong>
+  Secret se do logu dostane i nepřímo: <code>%r</code> na objekt s tokenem, URL s <code>?token=...</code> v textu výjimky,
+  <code>exc_info</code> s lokálními daty. Pozor také na <code>DEBUG</code> — „jen pro ladění“ se často zapomene vypnout.
+</div>
+
+<h2>9. Dekorátor pro logování</h2>
+<p>Chceš-li stejné logování (start, konec, doba, selhání) u desítek funkcí, nech to na dekorátoru. Protože musí přijímat
+<em>logger</em>, má tři vrstvy (jako <code>retry()</code> v lekci 01): továrna → dekorátor → wrapper. Kostra na jednoduším příkladu
+(jen jedna zpráva — čas a výjimky doplníš v cvičení):</p>
+<pre><code>import functools
+
+def log_calls(logger: logging.Logger):
+    def decorator(func):
+        @functools.wraps(func)                 # zachová __name__ a docstring funkce
+        def wrapper(*args, **kwargs):
+            logger.debug("Calling %s", func.__name__)
+            return func(*args, **kwargs)
+        return wrapper
+    return decorator
+
+@log_calls(logging.getLogger("demo"))
+def add(a: int, b: int) -&gt; int:
+    return a + b
+
+print(add(2, 3), add.__name__)</code></pre>
+<pre class="output">DEBUG | demo | Calling add
+5 add</pre>
+<div class="box why">
+  <strong class="title">Co je potřeba pro <code>log_execution</code></strong>
+  <ul>
+    <li>Měření času: <code>time.perf_counter()</code> před a po volání, rozdíl do zprávy <code>%.3f</code>.</li>
+    <li><code>try/except Exception</code> okolo volání: <code>logger.exception(...)</code> a pak <code>raise</code> — dekorátor chybu nesmí spolknout.</li>
+    <li>Bez <code>functools.wraps</code> test <code>load_sales.__name__ == "load_sales"</code> spadne.</li>
+  </ul>
+</div>
+
+<h2>10. Testování logů</h2>
+<p>Tři nástroje, každý na jiné úkoly:</p>
+<table>
+  <tr><th>Nástroj</th><th>Ověří</th><th>Použij, když</th></tr>
+  <tr><td><code>caplog</code></td><td>skutečné <code>LogRecord</code>y (úroveň, hotový text, <code>exc_info</code>)</td><td>chceš testovat chování z vnějšku</td></tr>
+  <tr><td><code>MagicMock</code> logger</td><td>přesné volání <code>logger.warning("%s", x)</code> vč. šablony</td><td>logger je injektovaný; ověřuješ lazy formátování</td></tr>
+  <tr><td><code>io.StringIO</code></td><td>finální text z handleru</td><td>testuješ formát / <code>configure_logger</code></td></tr>
+</table>
 <h3>a) <code>caplog</code> — skutečné záznamy</h3>
 <pre><code>def test_warns(caplog: pytest.LogCaptureFixture) -> None:
     logger = logging.getLogger("test.processor")
     with caplog.at_level(logging.WARNING, logger="test.processor"):
         RecordProcessor(logger).process([{"transaction_id": "T2", "amount": ""}])
     assert caplog.records[0].getMessage() == "Skipping record T2: missing amount"</code></pre>
+<p>Užitečné atributy: <code>caplog.records</code> (seznam <code>LogRecord</code>), <code>caplog.messages</code> (hotové texty),
+<code>caplog.text</code> (celý naformátovaný výstup).</p>
+<div class="box trap">
+  <strong class="title">Zrady <code>caplog</code></strong>
+  <ul>
+    <li><code>caplog</code> zachytává přes root logger. Logger s <code>propagate = False</code> (po <code>configure_logger</code>) v něm nic nenechá.</li>
+    <li>Bez <code>caplog.at_level(...)</code> projdou jen zprávy od úrovně, kterou logger efektivně má (default WARNING) — DEBUG/INFO ztratíš.</li>
+    <li>Loggery jsou globální singletony; v testech proto použij unikátní jméno (fixture <code>fresh_logger</code> v repu).</li>
+  </ul>
+</div>
 <h3>b) <code>MagicMock</code> jako injektovaný logger — přesná volání</h3>
 <pre><code>logger = MagicMock()
 RecordProcessor(logger).process(records)
@@ -131,21 +391,41 @@ configure_logger(logger, stream, fmt="%(levelname)s|%(message)s")
 logger.info("Loaded %d rows", 3)
 assert stream.getvalue() == "INFO|Loaded 3 rows\n"</code></pre>
 
-<h2>8. <code>LoggerAdapter</code> — kontext ke každé zprávě</h2>
+<h2>11. <code>LoggerAdapter</code> — kontext ke každé zprávě</h2>
 <pre><code>class RunContextAdapter(logging.LoggerAdapter):
     def process(self, msg, kwargs):
         return f"[run_id={self.extra['run_id']}] {msg}", kwargs
 
 log = RunContextAdapter(logging.getLogger("job"), {"run_id": "42"})
 log.info("Loaded %d rows", 10)      # → "[run_id=42] Loaded 10 rows"</code></pre>
+<p><code>self.extra</code> je slovník z konstruktoru; <code>process</code> dostane zprávu <em>před</em> dosazením argumentů a vrátí dvojici
+<code>(nová_zpráva, kwargs)</code>. Hodí se pro <code>run_id</code> jobu v Databricks, název zdroje nebo tabulky.</p>
+
+<h2>12. Typické chyby — přehled</h2>
+<table>
+  <tr><th>Chyba</th><th>Příznak</th><th>Oprava</th></tr>
+  <tr><td><code>print()</code> místo logu</td><td>žádná úroveň/čas, nejde vypnout</td><td><code>logger.info(...)</code></td></tr>
+  <tr><td>f-string v logu</td><td>zbytečné skládání, špatná agregace</td><td><code>"... %s", value</code></td></tr>
+  <tr><td><code>addHandler</code> v knihovním kódu / v notebooku opakovaně</td><td>zdvojené řádky</td><td>konfigurace jen v entrypointu; idempotentní <code>configure_logger</code></td></tr>
+  <tr><td>Čekání INFO bez konfigurace</td><td>žádný výstup</td><td><code>basicConfig(level=INFO)</code></td></tr>
+  <tr><td><code>logger.exception</code> mimo <code>except</code></td><td><code>NoneType: None</code></td><td>volat uvnitř <code>except</code></td></tr>
+  <tr><td>Logování secretů</td><td>token v log souboru</td><td>logovat jen bezpečná pole</td></tr>
+  <tr><td><code>propagate=False</code> a <code>caplog</code></td><td><code>caplog.records</code> je prázdný</td><td>logger v testu nekonfiguruj, nebo použij <code>StringIO</code></td></tr>
+</table>
 
 <h2>Shrnutí pro cvičení</h2>
 <ul>
-  <li><code>get_logger</code>, <code>create_stream_handler</code>, <code>configure_logger</code> (idempotentní!).</li>
-  <li><code>RecordProcessor</code> — injektovaný logger, přesné zprávy z docstringu, lazy formátování.</li>
-  <li><code>log_execution</code> — dekorátor s parametrem, <code>logger.exception</code> + <code>raise</code>.</li>
-  <li><code>RunContextAdapter</code>, <code>get_run_logger</code>.</li>
+  <li><code>get_logger</code>, <code>create_stream_handler</code>, <code>configure_logger</code> (idempotentní! kap. 3, 4).</li>
+  <li><code>RecordProcessor</code> — injektovaný logger (<code>self._logger</code>), přesné zprávy z docstringu, lazy formátování (kap. 4, 5, 6).</li>
+  <li><code>log_execution</code> — dekorátor s parametrem, <code>logger.exception</code> + <code>raise</code> (kap. 7, 9).</li>
+  <li><code>RunContextAdapter</code>, <code>get_run_logger</code> (kap. 11).</li>
 </ul>
+<div class="box tip">
+  <strong class="title">Postup</strong>
+  Začni nejjednodušší <code>get_logger</code> a postupuj po funkcích; testuj po jedné:
+  <code>pytest tests/exercises/test_06_logging.py -k configure_logger -v</code>. Testy s <code>caplog</code>, <code>MagicMock</code> a
+  <code>StringIO</code> jsou přesně ty tři způsoby z kap. 10.
+</div>
 
 <footer class="next"><a href="05_timezones.html">← 05 Časové zóny</a><a href="testing.html">Testování →</a></footer>
 </main>

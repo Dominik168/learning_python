@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Capstone — Průvodce krok za krokem</title>
+<style>
+:root {
+  --bg: #0f1115;
+  --bg-card: #161922;
+  --bg-code: #0a0c10;
+  --border: #262b36;
+  --text: #e4e6eb;
+  --text-dim: #9aa1ad;
+  --accent: #5eead4;
+  --accent-dim: #134e4a;
+  --orange: #fb923c;
+  --blue: #60a5fa;
+  --purple: #c084fc;
+  --red: #f87171;
+  --mono: "JetBrains Mono", "Fira Code", Consolas, monospace;
+  --sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+* { box-sizing: border-box; }
+body {
+  background: var(--bg); color: var(--text); font-family: var(--sans);
+  line-height: 1.65; margin: 0; padding: 0;
+}
+.layout { display: grid; grid-template-columns: 240px 1fr; max-width: 1300px; margin: 0 auto; }
+nav {
+  position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  padding: 2rem 1.25rem; border-right: 1px solid var(--border);
+}
+nav .brand {
+  font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em;
+  text-transform: uppercase; color: var(--accent); margin-bottom: 1.5rem;
+}
+nav ul { list-style: none; padding: 0; margin: 0; }
+nav li { margin-bottom: 0.3rem; }
+nav a {
+  color: var(--text-dim); text-decoration: none; font-size: 0.85rem;
+  display: block; padding: 0.4rem 0.6rem; border-radius: 6px; transition: all 0.15s ease;
+}
+nav a:hover { color: var(--text); background: var(--bg-card); }
+nav a.active { color: var(--accent); background: var(--accent-dim); font-weight: 600; }
+main { padding: 2.5rem 3rem 6rem; min-width: 0; }
+.header { margin-bottom: 2.5rem; padding-bottom: 1.5rem; border-bottom: 1px solid var(--border); }
+.header .eyebrow {
+  font-family: var(--mono); color: var(--accent); font-size: 0.8rem;
+  letter-spacing: 0.08em; text-transform: uppercase;
+}
+.header h1 { font-size: 2rem; margin: 0.5rem 0 0.75rem; letter-spacing: -0.02em; }
+.header p { color: var(--text-dim); max-width: 68ch; margin: 0; }
+section { margin-bottom: 3rem; scroll-margin-top: 1.5rem; }
+h2 { font-size: 1.3rem; display: flex; align-items: center; gap: 0.6rem; margin-bottom: 1.1rem; }
+h2 .tag {
+  font-family: var(--mono); font-size: 0.68rem; background: var(--accent-dim);
+  color: var(--accent); padding: 0.2rem 0.55rem; border-radius: 999px; font-weight: 600;
+}
+h3 { font-size: 1.02rem; color: var(--text); margin-top: 1.75rem; margin-bottom: 0.65rem; }
+p { color: var(--text-dim); }
+strong { color: var(--text); font-weight: 600; }
+.card {
+  background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px;
+  padding: 1.4rem 1.6rem; margin-bottom: 1.1rem;
+}
+.why-box {
+  border-left: 3px solid var(--accent); background: linear-gradient(90deg, var(--accent-dim), transparent);
+  padding: 0.85rem 1.2rem; border-radius: 0 8px 8px 0; margin: 1rem 0;
+}
+.why-box .label {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.35rem;
+}
+.why-box p { margin: 0; color: var(--text); font-size: 0.9rem; }
+.trap-box {
+  border-left: 3px solid var(--red); background: linear-gradient(90deg, rgba(248, 113, 113, 0.12), transparent);
+  padding: 0.85rem 1.2rem; border-radius: 0 8px 8px 0; margin: 1rem 0;
+}
+.trap-box .label {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--red);
+  text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.35rem;
+}
+.trap-box p { margin: 0; color: var(--text); font-size: 0.9rem; }
+.hint-box {
+  border-left: 3px solid var(--blue); background: linear-gradient(90deg, rgba(96, 165, 250, 0.1), transparent);
+  padding: 0.85rem 1.2rem; border-radius: 0 8px 8px 0; margin: 1rem 0;
+}
+.hint-box .label {
+  font-family: var(--mono); font-size: 0.68rem; color: var(--blue);
+  text-transform: uppercase; letter-spacing: 0.08em; display: block; margin-bottom: 0.35rem;
+}
+.hint-box p, .hint-box ul, .hint-box li { margin: 0; color: var(--text); font-size: 0.9rem; }
+.hint-box ul { padding-left: 1.2rem; margin-top: 0.4rem; }
+.hint-box li { margin-bottom: 0.3rem; }
+code {
+  font-family: var(--mono); background: var(--bg-code); padding: 0.15rem 0.4rem;
+  border-radius: 4px; font-size: 0.85em; color: var(--orange); border: 1px solid var(--border);
+}
+pre {
+  background: var(--bg-code); border: 1px solid var(--border); border-radius: 8px;
+  padding: 1rem 1.25rem; overflow-x: auto; margin: 1rem 0;
+}
+pre code { background: none; border: none; padding: 0; color: var(--text); font-size: 0.82rem; line-height: 1.6; }
+.tok-kw { color: var(--purple); } .tok-str { color: var(--accent); } .tok-com { color: var(--text-dim); font-style: italic; }
+.tok-fn { color: var(--blue); } .tok-num { color: var(--orange); }
+table { width: 100%; border-collapse: collapse; margin: 1rem 0; font-size: 0.86rem; }
+th, td { text-align: left; padding: 0.55rem 0.85rem; border-bottom: 1px solid var(--border); vertical-align: top; }
+th { font-family: var(--mono); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; color: var(--accent); }
+td { color: var(--text-dim); }
+td:first-child { color: var(--text); font-family: var(--mono); white-space: nowrap; }
+.badge-row { display: flex; gap: 0.5rem; flex-wrap: wrap; margin: 1rem 0; }
+.badge {
+  font-family: var(--mono); font-size: 0.72rem; background: var(--bg-code); border: 1px solid var(--border);
+  padding: 0.25rem 0.6rem; border-radius: 6px; color: var(--text-dim);
+}
+.step-num {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--accent-dim);
+  color: var(--accent); font-family: var(--mono); font-weight: 700; font-size: 0.85rem;
+  margin-right: 0.6rem; flex-shrink: 0;
+}
+.step-title { display: flex; align-items: center; margin-bottom: 0.5rem; }
+.checklist { list-style: none; padding: 0; }
+.checklist li { padding-left: 1.6rem; position: relative; margin-bottom: 0.4rem; color: var(--text-dim); }
+.checklist li::before { content: "☐"; position: absolute; left: 0; color: var(--accent); }
+.next-prev {
+  display: flex; justify-content: space-between; margin-top: 3rem; padding-top: 1.5rem;
+  border-top: 1px solid var(--border); font-family: var(--mono); font-size: 0.85rem;
+}
+.next-prev a { color: var(--accent); text-decoration: none; }
+.next-prev a:hover { text-decoration: underline; }
+.next-prev .spacer { flex: 1; }
+
+</style>
+</head>
+<body>
+<div class="layout">
+
+<nav>
+  <div class="brand">capstone: multi-store ingestion</div>
+  <ul>
+    <li><a href="#overview" class="active">Přehled</a></li>
+    <li><a href="#step1">1. BaseLoader.__init__</a></li>
+    <li><a href="#step2">2. configure()</a></li>
+    <li><a href="#step3">3. validate_schema()</a></li>
+    <li><a href="#step4">4. normalize_timestamps()</a></li>
+    <li><a href="#step5">5. run()</a></li>
+    <li><a href="#step6">6. CsvLoader.load_source_data()</a></li>
+    <li><a href="#step7">7. run_pipeline()</a></li>
+    <li><a href="#step8">8. aggregate_sales_by_product()</a></li>
+    <li><a href="#done">Hotovo — co dál</a></li>
+  </ul>
+</nav>
+
+<main>
+  <div class="header">
+    <span class="eyebrow">Capstone · Krok za krokem</span>
+    <h1>Multi-Store Sales Ingestion — průvodce</h1>
+    <p>Žádný hotový kód tady nenajdeš — jen cíl každého kroku, PROČ na
+    tom záleží, a konkrétní nápovědu, co použít. Otevři si vedle toho
+    příslušný soubor (`loaders/base_loader.py`, `loaders/csv_loader.py`,
+    `pipeline.py`) a doplňuj postupně shora dolů.</p>
+  </div>
+
+  <section id="overview">
+    <h2><span class="tag">Start</span>O co v projektu jde</h2>
+    <div class="card">
+      <p>Dvě prodejny (Praha, Berlín) posílají CSV s tržbami. Časy jsou
+      lokální (bez timezone), občas chybí cena. Postavíš pipeline, co to
+      všechno zpracuje do jednoho čistého, agregovaného výstupu.</p>
+
+      <h3>Tok dat — odshora dolů</h3>
+      <table>
+        <tr><th>Krok</th><th>Kde to napíšeš</th><th>Co to dělá</th></tr>
+        <tr><td>1-5</td><td><code>loaders/base_loader.py</code></td><td>obecná kostra loaderu — platí pro JAKÝKOLIV budoucí zdroj, ne jen CSV</td></tr>
+        <tr><td>6</td><td><code>loaders/csv_loader.py</code></td><td>konkrétně jak se čte CSV a co je "neplatný řádek"</td></tr>
+        <tr><td>7-8</td><td><code>pipeline.py</code></td><td>spustí víc zdrojů najednou, spojí je, spočítá souhrn</td></tr>
+      </table>
+
+      <div class="hint-box">
+        <span class="label">Jak postupovat</span>
+        <ul>
+          <li>Piš v pořadí 1 → 8, každý krok stojí na tom předchozím.</li>
+          <li>Po KAŽDÉM kroku spusť odpovídající test (odkaz je u každé
+            sekce) — neboj se spouštět testy průběžně, i po jednom kroku.</li>
+          <li>Nevíš si rady s konceptem, ne s konkrétním syntaktickým
+            detailem? Mrkni do odpovídající lekce v <code>learning_python/theory</code>
+            (odkazy jsou u každého kroku).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <section id="step1">
+    <h2><span class="tag">Krok 1</span><span class="step-num">1</span>BaseLoader.__init__</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/base_loader.py</code>, metoda <code>__init__</code></p>
+      <p><strong>Cíl:</strong> Připrav nový loader — ulož si Spark session a
+      poznamenej si, že ještě NENÍ nakonfigurovaný.</p>
+
+      <div class="why-box">
+        <span class="label">Proč to takhle</span>
+        <p>Spark session se do loaderu VLOŽÍ zvenku (dependency injection),
+        loader si ji nevytváří sám — díky tomu ji jde v testu nahradit
+        <code>MagicMock</code>em (viz <code>test_cannot_instantiate_base_loader_directly</code>).</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li>Metoda přijímá <code>self</code> a <code>spark</code>.</li>
+          <li>Ulož <code>spark</code> do atributu na <code>self</code> (jméno
+            atributu použiješ znovu v kroku 6 — dej mu smysluplné jméno).</li>
+          <li>Nastav druhý atribut na <code>None</code> — bude nést
+            konfiguraci, až se zavolá <code>configure()</code> (krok 2).</li>
+          <li>Žádný <code>return</code> — je to konstruktor.</li>
+        </ul>
+      </div>
+
+      <p><strong>Test, co tenhle krok (nepřímo) ověří:</strong>
+      <code>pytest tests/test_base_loader.py::test_cannot_instantiate_base_loader_directly -v</code>
+      — tenhle konkrétní test projde, i než dopíšeš <code>__init__</code>
+      (testuje jen že <code>BaseLoader</code> je abstraktní), ale bez
+      <code>__init__</code> ti spadnou VŠECHNY ostatní testy v tom souboru.</p>
+
+      <p style="font-size:0.85rem;">📎 Připomenutí konceptu: <code>learning_python/theory/04_inheritance_abc.html</code> (ABC, Template Method).</p>
+    </div>
+  </section>
+
+  <section id="step2">
+    <h2><span class="tag">Krok 2</span><span class="step-num">2</span>configure()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/base_loader.py</code>, metoda <code>configure(self, config)</code></p>
+      <p><strong>Cíl:</strong> Přijmi konfiguraci (<code>SourceConfig</code>),
+      zkontroluj že dává smysl, ulož ji.</p>
+
+      <div class="why-box">
+        <span class="label">Proč validovat HNED, ne až později</span>
+        <p>Prázdná cesta k souboru je chyba, na kterou chceš narazit HNED
+        při konfiguraci — ne o tři kroky dál, kdy by chybová hláška byla
+        míň jasná ("no such file" místo "path must not be empty").</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li>Zkontroluj <code>config.path</code> — pokud je prázdný
+            (falsy), vyhoď <code>ValueError</code> s jasnou zprávou.</li>
+          <li>Pokud je v pořádku, ulož <code>config</code> do atributu,
+            co jsi připravil/a v kroku 1 (tomu, co byl <code>None</code>).</li>
+          <li>Na konci <code>return self</code> — umožní to zápis
+            <code>loader.configure(cfg).run()</code> na jednom řádku.</li>
+        </ul>
+      </div>
+
+      <p><strong>Test:</strong> <code>pytest tests/test_base_loader.py::test_configure_empty_path_raises -v</code></p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/04_inheritance_abc.html</code> — <code>configure()</code> je tam řešená stejně.</p>
+    </div>
+  </section>
+
+  <section id="step3">
+    <h2><span class="tag">Krok 3</span><span class="step-num">3</span>validate_schema()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/base_loader.py</code>, metoda <code>validate_schema(self, df)</code></p>
+      <p><strong>Cíl:</strong> Zkontroluj, že <code>df</code> má všechny
+      sloupce, co konfigurace očekává (<code>config.expected_columns</code>).</p>
+
+      <div class="why-box">
+        <span class="label">Proč tahle metoda NEPOTŘEBUJE reálný Spark</span>
+        <p><code>df.columns</code> je obyčejný seznam stringů (jmen
+        sloupců) — porovnáváš dva Python sety, žádný <code>F.col(...)</code>
+        výraz tu nepotřebuješ. Proto ji jde otestovat i s <code>MagicMock</code>
+        (<code>df.columns = ["id"]</code>, jako obyčejný atribut).</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li>Pokud <code>config.expected_columns</code> je prázdný seznam,
+            není co kontrolovat — rovnou vrať <code>df</code> beze změny.</li>
+          <li>Jinak: <code>missing = set(config.expected_columns) - set(df.columns)</code></li>
+          <li>Pokud <code>missing</code> není prázdné, vyhoď <code>ValueError</code>
+            se jmény chybějících sloupců (usnadní ladění, když test/produkce spadne).</li>
+          <li>Na konci vrať <code>df</code> — tahle metoda jen KONTROLUJE,
+            netransformuje data.</li>
+        </ul>
+      </div>
+
+      <p><strong>Testy:</strong>
+      <code>pytest tests/test_base_loader.py -k validate_schema -v</code></p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/00_datatypes.html</code> — práce se sety (<code>set() - set()</code>).</p>
+    </div>
+  </section>
+
+  <section id="step4">
+    <h2><span class="tag">Krok 4</span><span class="step-num">4</span>normalize_timestamps()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/base_loader.py</code>, metoda <code>normalize_timestamps(self, df, column="sale_time")</code></p>
+      <p><strong>Cíl:</strong> Převeď lokální čas ve sloupci na UTC, podle
+      timezone uložené v konfiguraci.</p>
+
+      <div class="trap-box">
+        <span class="label">Past, na kterou narazíš, pokud zapomeneš</span>
+        <p>Pokud tuhle metodu přeskočíš/uděláš špatně, testy projdou u
+        zimního data, ale SPADNOU u letního (DST posun) — je to schválně
+        v datech (<code>store_prague.csv</code> má řádek z ledna i z
+        července), přesně proto, aby tahle chyba nezůstala skrytá.</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li>Import UVNITŘ metody: <code>from pyspark.sql import functions as F</code></li>
+          <li><code>F.to_utc_timestamp(F.col(column), config.timezone)</code>
+            udělá přesně tu konverzi.</li>
+          <li>Použij <code>df.withColumn(column, ...)</code> — PŘEPIŠ
+            existující sloupec (na rozdíl od lekce 05, kde jsme dělali
+            nový sloupec vedle — tady chceme čistší výstup, jeden sloupec).</li>
+          <li>Vrať výsledný <code>df</code>.</li>
+        </ul>
+      </div>
+
+      <p><strong>Test:</strong> <code>pytest tests/test_base_loader.py::test_normalize_timestamps_converts_to_utc -v</code></p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/05_timezones.html</code> — <code>F.to_utc_timestamp</code> je tam vysvětlená do detailu, včetně DST pasti.</p>
+    </div>
+  </section>
+
+  <section id="step5">
+    <h2><span class="tag">Krok 5</span><span class="step-num">5</span>run() — poskládej to dohromady</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/base_loader.py</code>, metoda <code>run(self)</code></p>
+      <p><strong>Cíl:</strong> Zavolej kroky 3 a 4 (plus abstraktní
+      <code>load_source_data()</code>, co doplníš v kroku 6) ve SPRÁVNÉM
+      pořadí, s kontrolou a logováním.</p>
+
+      <div class="why-box">
+        <span class="label">Proč je tohle "Template Method"</span>
+        <p><code>run()</code> definuje POŘADÍ kroků (kostru algoritmu) —
+        neví ani nezajímá ho, JAK konkrétně se data načtou
+        (<code>load_source_data()</code>), jen že se to stane ve správný
+        okamžik. To je přesně vzor z <code>Shape.describe()</code>
+        (lekce 03) a <code>BaseTableLoader.run()</code> (lekce 04).</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda — přesné pořadí</span>
+        <ul>
+          <li>Pokud konfigurace (atribut z kroku 1) je <code>None</code>,
+            vyhoď <code>RuntimeError</code> — loader nebyl nakonfigurován.</li>
+          <li><code>logger.info(...)</code> — "starting" milník.</li>
+          <li>Zavolej <code>self.load_source_data()</code> → výsledek do <code>df</code>.</li>
+          <li>Zavolej <code>self.validate_schema(df)</code> → přepiš <code>df</code>.</li>
+          <li>Zavolej <code>self.normalize_timestamps(df)</code> → přepiš <code>df</code>.</li>
+          <li><code>logger.info(...)</code> — "finished" milník.</li>
+          <li><code>return df</code>.</li>
+        </ul>
+      </div>
+
+      <p><strong>Test:</strong> <code>pytest tests/test_base_loader.py::test_run_before_configure_raises -v</code>
+      (plný <code>run()</code> naplno otestují až testy v kroku 6-7, protože potřebují konkrétní <code>load_source_data()</code>).</p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/06_logging.html</code> — DEBUG vs INFO, proč logovat milníky.</p>
+    </div>
+  </section>
+
+  <section id="step6">
+    <h2><span class="tag">Krok 6</span><span class="step-num">6</span>CsvLoader.load_source_data()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>loaders/csv_loader.py</code>, metoda <code>load_source_data(self)</code></p>
+      <p><strong>Cíl:</strong> Načti CSV soubor, zahoď řádky s chybějící
+      cenou (<code>amount</code>), zaloguj kolik jich bylo.</p>
+
+      <div class="why-box">
+        <span class="label">Proč explicitní schema, ne inferSchema</span>
+        <p>Chceš, aby <code>amount</code> byl <code>DoubleType</code> s
+        <code>nullable=True</code> SCHVÁLNĚ — právě díky tomu prázdná
+        buňka v CSV skončí jako Spark <code>NULL</code>, na kterou pak
+        můžeš zafiltrovat. Automatický odhad typu by mohl uhodnout něco
+        jiného a filtrace by nefungovala spolehlivě.</p>
+      </div>
+
+      <div class="hint-box">
+        <span class="label">Nápověda — krok za krokem</span>
+        <ul>
+          <li>Definuj <code>StructType</code> se 4 sloupci: <code>transaction_id</code>
+            (IntegerType), <code>sale_time</code> (StringType — string,
+            NE timestamp zatím), <code>amount</code> (DoubleType,
+            <code>nullable=True</code>), <code>product</code> (StringType).</li>
+          <li>Načti: <code>self.spark.read.csv(cesta, header=True, schema=schema)</code>
+            (cestu máš v konfiguraci z kroku 2).</li>
+          <li>Převeď <code>sale_time</code> na timestamp:
+            <code>df.withColumn("sale_time", F.to_timestamp("sale_time"))</code>.</li>
+          <li>Spočítej <code>total = df.count()</code> PŘED filtrováním.</li>
+          <li>Vyfiltruj: <code>df.filter(F.col("amount").isNotNull())</code>.</li>
+          <li>Spočítej rozdíl (<code>total</code> minus počet po filtraci) —
+            pokud je kladný, <code>logger.warning(...)</code> se slovem
+            "dropped" ve zprávě (test na to kontroluje).</li>
+          <li>Vrať PŘEFILTROVANÝ DataFrame, ne původní.</li>
+        </ul>
+      </div>
+
+      <p><strong>Testy:</strong> <code>pytest tests/test_csv_loader.py -v</code>
+      — tohle je první místo, kde uvidíš SKUTEČNÁ data z <code>data/store_prague.csv</code>.</p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/00_datatypes.html</code> (StructType/StructField), <code>03_pyspark_transformations.html</code> (filter), <code>06_logging.html</code> (warning se souhrnem).</p>
+    </div>
+  </section>
+
+  <section id="step7">
+    <h2><span class="tag">Krok 7</span><span class="step-num">7</span>run_pipeline()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>pipeline.py</code>, funkce <code>run_pipeline(spark, configs)</code></p>
+      <p><strong>Cíl:</strong> Spusť <code>CsvLoader</code> pro KAŽDOU
+      konfiguraci v seznamu, spoj všechny výsledky do jednoho DataFrame.</p>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li>Připrav si prázdný seznam <code>dfs = []</code>.</li>
+          <li>Pro každý <code>cfg</code> v <code>configs</code>: vytvoř
+            <code>CsvLoader(spark)</code>, zavolej <code>.configure(cfg)</code>,
+            pak <code>.run()</code>, výsledek přidej do <code>dfs</code>.</li>
+          <li>Spoj všechny DataFrame ze seznamu přes <code>.unionByName(...)</code>
+            (postupně, jeden na druhý).</li>
+          <li>Přidej sloupec <code>ingested_at</code> pomocí
+            <code>F.current_timestamp()</code>.</li>
+          <li>Vrať výsledek.</li>
+        </ul>
+      </div>
+
+      <div class="why-box">
+        <span class="label">Proč <code>unionByName</code>, ne <code>union</code></span>
+        <p><code>unionByName</code> spojuje sloupce PODLE JMÉNA, ne podle
+        pozice — bezpečnější, kdyby někdy sloupce vyšly v jiném pořadí
+        mezi zdroji (Praha a Berlín by teoreticky mohly mít sloupce
+        v jiném pořadí ve svém CSV, i když u téhle konkrétní ukázky nemají).</p>
+      </div>
+
+      <p><strong>Test:</strong> <code>pytest tests/test_pipeline.py::test_run_pipeline_combines_sources -v</code></p>
+      <p style="font-size:0.85rem;">📎 <code>learning_python/theory/03_pyspark_transformations.html</code> — join/union logika obecně.</p>
+    </div>
+  </section>
+
+  <section id="step8">
+    <h2><span class="tag">Krok 8</span><span class="step-num">8</span>aggregate_sales_by_product()</h2>
+    <div class="card">
+      <p><strong>Soubor:</strong> <code>pipeline.py</code>, funkce <code>aggregate_sales_by_product(df)</code></p>
+      <p><strong>Cíl:</strong> Sečti tržby a spočítej počet transakcí za
+      každý produkt, napříč OBĚMA prodejnami najednou.</p>
+
+      <div class="hint-box">
+        <span class="label">Nápověda</span>
+        <ul>
+          <li><code>df.groupBy("product").agg(...)</code></li>
+          <li>Uvnitř <code>agg</code>: <code>F.sum("amount").alias("total_amount")</code>
+            a <code>F.count("*").alias("num_transactions")</code>.</li>
+        </ul>
+      </div>
+
+      <p><strong>Test:</strong> <code>pytest tests/test_pipeline.py::test_aggregate_sales_by_product -v</code>
+      — tenhle test má i konkrétní očekávaná čísla (např. Coffee celkem
+      275.49 napříč oběma prodejnami) — pokud ti to nevychází, zkontroluj
+      krok 6 (jestli se opravdu zahodil jen ten JEDEN neplatný řádek).</p>
+    </div>
+  </section>
+
+  <section id="done">
+    <h2><span class="tag">Hotovo</span>Jak poznáš, že jsi v cíli</h2>
+    <div class="card">
+      <ul class="checklist">
+        <li><code>python3 check_progress.py</code> ukazuje <strong>12/12</strong></li>
+        <li><code>pytest tests/ -v</code> nemá žádný FAILED ani ERROR řádek</li>
+        <li>umíš vysvětlit, PROČ je pořadí v <code>run()</code> takové, jaké je</li>
+        <li>umíš vysvětlit, proč <code>amount</code> ve schématu MUSÍ být <code>nullable=True</code></li>
+      </ul>
+      <p>Pak zkus rozšíření z README (třetí zdroj, JSON loader, retry logika) —
+      bez zadaných testů, navrhneš a ověříš si to sám/sama.</p>
+    </div>
+  </section>
+
+</main>
+</div>
+
+</body>
+</html>

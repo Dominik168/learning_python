@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>01 Python basics — learning_vigre</title>
+<title>01 Python basics — learning_python</title>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -21,6 +21,30 @@
 <main>
 <h1>01 — Python basics</h1>
 <p class="subtitle">Cvičení: <code>src/01_python_basics/cviceni.py</code> · testy: <code>pytest tests/exercises/test_01_python_basics.py -v</code></p>
+
+<h2>Jednoduše: o co tu jde</h2>
+<p>V této lekci se naučíš pár triků, které Python používá v každém reálném projektu: jak napsat funkci, která přijme libovolný počet
+argumentů, jak funkci „obalit“ další funkcí (dekorátor), jak zajistit údržbu po sobě (<code>with</code>) a jak zpracovat velká data
+kousek po kousku (generátory). Data engineer to potřebuje, protože PySpark i jeho knihovny tyto vzory používají všude
+(<code>df.select(*cols)</code>, <code>with</code> bloky, dekorátory u UDF). Kdo je nezná, ten kód PySparku jen opisuje a nerozumí mu.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th><th>Přirovnání</th></tr>
+  <tr><td>funkce</td><td>pojmenovaný kus kódu, který můžeš zavolat</td><td>recept na vaření</td></tr>
+  <tr><td>argument</td><td>hodnota, kterou funkci předáš</td><td>surovina do receptu</td></tr>
+  <tr><td><code>*args</code> / <code>**kwargs</code></td><td>„batoh“ na libovolný počet argumentů bez jmen / se jmény</td><td>nosič, do kterého se vejde kolik chceš věcí</td></tr>
+  <tr><td>dekorátor</td><td>funkce, která obalí jinou funkci a přidá jí chování</td><td>dárkový obal na dárek</td></tr>
+  <tr><td>closure (uzávěr)</td><td>vnitřní funkce si pamatuje proměnné z vnější</td><td>poznámkový bloček, který si kuchař nese s sebou</td></tr>
+  <tr><td>context manager (<code>with</code>)</td><td>blok, který se po sobě vždy uklidí</td><td>hotel: klíč vrátíš vždy, i když pocátíš problém</td></tr>
+  <tr><td>generátor (<code>yield</code>)</td><td>funkce, která vrací hodnoty postupně, po jedné</td><td>běžecí pás v sushi baru</td></tr>
+  <tr><td>iterátor</td><td>objekt, který umí dát „další hodnotu“</td><td>čítač čárového kódu, co jede po položkách</td></tr>
+  <tr><td>dunder metoda (<code>__len__</code>, ...)</td><td>zvláštní metoda, kterou Python volá sám</td><td>tlačítko na dálkovém ovladači: ty zmačkneš, věc se stane</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Nejdřív čti sekce 1 (<code>*args</code>), 3 (<code>with</code>) a 4 (generátory): ty potřebuješ hned. Dekorátory (sekce 2) čti
+  pomalu a zaměř se na první příklad <code>@shout</code>. Na první čtení můžeš přeskočit pořadí parametrů s <code>/</code>,
+  <code>nonlocal</code>, <code>total_ordering</code>, vlastní iterátor a tabulku dunder metod. Vrátíš se k nim při cvičeních.
+</div>
 
 <h2>1. <code>*args</code> a <code>**kwargs</code></h2>
 <p>Znáš je z PySparku, jen jsi je možná jen <em>volal</em>: <code>df.select(*cols)</code>, <code>spark.read.options(**opts)</code>.</p>
@@ -53,6 +77,99 @@ options(**opts)      # ** při VOLÁNÍ rozbalí dict na pojmenované argumenty<
   To je ochrana proti záměně pořadí.
 </div>
 
+<h3>Co se děje krok po kroku</h3>
+<p>Volání <code>select("a", "b", prefix="x_")</code> Python vyhodnotí takto:</p>
+<ol>
+  <li>Pojmenované argumenty (<code>prefix="x_"</code>) se přiřadí podle jména.</li>
+  <li>Pozicní argumenty se přiřazují zleva doprava běžným parametrům. Žádné nejsou, takže <em>všechny</em> (<code>"a"</code>, <code>"b"</code>) skončí v <code>*cols</code> jako <code>tuple</code>.</li>
+  <li>Pojmenované argumenty, které nesedí na žádný parametr, by skončily v <code>**opts</code> (pokud existuje). Jinak <code>TypeError</code>.</li>
+</ol>
+<div class="box why">
+  <strong class="title">Proč to existuje?</strong>
+  Funkce, která nezná předem počet argumentů (<code>print</code>, <code>max</code>, <code>df.select</code>), nebo která jen
+  <em>přeposílá</em> argumenty jiné funkci (wrapper v dekorátoru, viz níže). Bez <code>*args, **kwargs</code> bys wrapper musel
+  napsat zvlášť pro každou signaturu.
+</div>
+
+<h3>Pořadí parametrů funkce</h3>
+<p>Pořadí v definici je pevné. Zleva doprava:</p>
+<table>
+  <tr><th>#</th><th>Druh</th><th>Příklad</th><th>Jak se předává</th></tr>
+  <tr><td>1</td><td>pozicní-only (před <code>/</code>)</td><td><code>a, /</code></td><td>jen pozicí</td></tr>
+  <tr><td>2</td><td>běžné (pozicí nebo jménem)</td><td><code>b</code></td><td>pozicí i jménem</td></tr>
+  <tr><td>3</td><td>běžné s defaultem</td><td><code>c=2</code></td><td>pozicí i jménem, lze vynechat</td></tr>
+  <tr><td>4</td><td><code>*args</code></td><td><code>*args</code></td><td>zbylé pozicní argumenty do <code>tuple</code></td></tr>
+  <tr><td>5</td><td>keyword-only (povinné i s defaultem)</td><td><code>e, f=5</code></td><td>jen jménem</td></tr>
+  <tr><td>6</td><td><code>**kwargs</code></td><td><code>**kwargs</code></td><td>zbylé pojmenované do <code>dict</code></td></tr>
+</table>
+<pre><code>def demo(a, b=2, *args, c, d=4, **kwargs):
+    print(a, b, args, c, d, kwargs)
+
+demo(1, c=3)
+demo(1, 20, 30, 40, c=3, x=9)
+demo(1)</code></pre>
+<pre class="output">1 2 () 3 4 {}
+1 20 (30, 40) 3 4 {'x': 9}
+TypeError: demo() missing 1 required keyword-only argument: 'c'</pre>
+<p>Za <code>*args</code> (nebo za holou <code>*</code>) už <code>c</code> a <code>d</code> nejdou předat pozicí — proto smí být povinný
+<code>c</code> i po <code>d=4</code>. Před hvězdičkou by to byla chyba:</p>
+<pre class="bad"><code>def bad(a=1, b):      # SyntaxError: non-default argument follows default argument
+    ...</code></pre>
+<pre class="good"><code>def ok(a=1, *, b):    # b je keyword-only, povinný -&gt; ok(b=2)
+    ...</code></pre>
+
+<h3>Pozicní-only parametry: <code>/</code></h3>
+<p>Vše <em>před</em> lomítkem jde předat jen pozicí. Hodí se, když název parametru není součástí API (můžeš ho kdykoliv přejmenovat).
+Vestavěné funkce jako <code>len()</code> to tak mají.</p>
+<pre><code>def power(base, exp, /):
+    return base ** exp
+
+print(power(2, 3))
+power(base=2, exp=3)</code></pre>
+<pre class="output">8
+TypeError: power() got some positional-only arguments passed as keyword arguments: 'base, exp'</pre>
+<p>Vedlejší efekt: jméno pozicního parametru může „kolidovat“ s klíčem v <code>**kwargs</code>:</p>
+<pre><code>def f(a, /, **kw):
+    print(a, kw)
+
+f(1, a=2)</code></pre>
+<pre class="output">1 {'a': 2}</pre>
+
+<h3>Typické chyby a pasti</h3>
+<div class="box trap">
+  <strong class="title">Mutable default argument</strong>
+  Default se vyhodnotí <strong>jednou</strong>, při <code>def</code>, ne při každém volání. Měnitelný default (<code>[]</code>, <code>{}</code>)
+  se proto sdílí mezi voláními.
+</div>
+<pre class="bad"><code>def add_item(x, bucket=[]):
+    bucket.append(x)
+    return bucket
+
+print(add_item(1))
+print(add_item(2))     # překvapení</code></pre>
+<pre class="output">[1]
+[1, 2]</pre>
+<pre class="good"><code>def add_item(x, bucket=None):
+    if bucket is None:
+        bucket = []
+    bucket.append(x)
+    return bucket</code></pre>
+<div class="box trap">
+  <strong class="title">Pozicí i jménem zároveň</strong>
+  <code>def f(a): ...</code> a volání <code>f(1, a=2)</code> skončí <code>TypeError: f() got multiple values for argument 'a'</code>.
+</div>
+<div class="box tip">
+  <strong class="title">Rozbalování lze kombinovat</strong>
+  <code>f(*a, *b)</code> spojí dvě sekvence, <code>{**d1, **d2}</code> sloučí dicty (u shodného klíče vyhrává pozdější).
+  <code>**kwargs</code> zachovává pořadí, v jakém byly argumenty zadány (dict je řazený podle vkládání).
+</div>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  <code>df.groupBy(*keys).agg(*exprs)</code> — seznam sloupců/agregací sestavíš dynamicky a rozbalíš. <code>spark.read.options(**opts)</code>
+  — konfiguraci držíš v dictu (třeba z YAML) a rozbalíš ji. Pozor: <code>df.select</code> přijímá <code>*cols</code>
+  <em>i</em> jeden list (<code>df.select(["a", "b"])</code>) — u vlastních funkcí si vyber jednu variantu.
+</div>
+
 <h2>2. Dekorátory</h2>
 <p>Funkce je v Pythonu obyčejný objekt: jde ji předat jako argument a vrátit z jiné funkce. Dekorátor je funkce,
 která vezme funkci a vrátí <em>jinou</em> (obalenou) funkci. <code>@shout</code> nad <code>def add</code> je jen zkratka za
@@ -79,6 +196,25 @@ print(add.__name__)</code></pre>
 add</pre>
 
 <h3>Dekorátor s parametry = tři vrstvy</h3>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Dekorátor je jako dárkový obal: dárek (funkce) uvnitř zůstává stejný, ale obal přidá něco navíc (štítek, šňůru, vzkaz).
+  <pre><code>def pozdrav(func):
+    def wrapper():
+        print("Ahoj!")      # něco před
+        func()
+        print("Nashledanou!")  # něco po
+    return wrapper
+
+@pozdrav
+def kava():
+    print("dám si kávu")
+
+kava()</code></pre>
+  <pre class="output">Ahoj!
+dám si kávu
+Nashledanou!</pre>
+</div>
 <pre><code>def retry(times):              # 1) továrna: přijme parametry, vrátí dekorátor
     def decorator(func):       # 2) dekorátor: přijme funkci, vrátí wrapper
         @functools.wraps(func)
@@ -93,6 +229,111 @@ def flaky(): ...</code></pre>
   <strong class="title">Proč dekorátory v data engineeringu?</strong>
   Průřezové věci (retry při výpadku sítě, měření času, logování startu/konce jobu, cache) nechceš kopírovat do každé
   funkce. Dekorátor je napíše jednou. V lekci 06 napíšeš <code>@log_execution(logger)</code>.
+</div>
+
+<h3>Co se děje krok po kroku</h3>
+<p>Pro <code>add(2, 3)</code> z příkladu výše:</p>
+<ol>
+  <li>Při načtení modulu proběhne <code>add = shout(add)</code>. Jméno <code>add</code> teď ukazuje na <code>wrapper</code>, původní funkce žije jen v jeho uzávěru (<code>func</code>).</li>
+  <li><code>add(2, 3)</code> ve skutečnosti volá <code>wrapper(2, 3)</code> — <code>args == (2, 3)</code>, <code>kwargs == {}</code>.</li>
+  <li>Wrapper vypíše řádek, zavolá <code>func(*args, **kwargs)</code>, uloží výsledek, vypíše druhý řádek a <strong>vrátí výsledek</strong>.</li>
+</ol>
+<div class="box why">
+  <strong class="title">Proč <code>@functools.wraps</code></strong>
+  Bez něj by <code>add.__name__</code> bylo <code>"wrapper"</code> a <code>__doc__</code> by zmizel. Rozbije to logování (špatný název funkce),
+  nápovědu i testy, které kontrolují metadata.
+</div>
+
+<h3>Closures a <code>nonlocal</code></h3>
+<p>Dekorátor funguje, protože vnitřní funkce si „pamatuje“ proměnné z vnější funkce, i když ta už skončila. Tomu se říká <strong>closure</strong> (uzávěr).</p>
+<pre><code>def make_counter():
+    count = 0
+    def inc():
+        nonlocal count      # "count patří vnější funkci, nevytvářej lokální"
+        count += 1
+        return count
+    return inc
+
+c = make_counter()
+print(c(), c(), c())
+d = make_counter()
+print(d())
+print(c.__closure__[0].cell_contents)</code></pre>
+<pre class="output">1 2 3
+1
+3</pre>
+<p>Každé zavolání <code>make_counter()</code> vytvoří <em>vlastní</em> <code>count</code>; <code>c</code> a <code>d</code> se neovlivňují.</p>
+<div class="box trap">
+  <strong class="title">Bez <code>nonlocal</code> přiřazení vytvoří lokální proměnnou</strong>
+  <code>count += 1</code> znamená <code>count = count + 1</code>. Přiřazení dělá z <code>count</code> lokální proměnnou funkce <code>inc</code>,
+  a ta ještě nemá hodnotu: <code>UnboundLocalError: cannot access local variable 'count' where it is not associated with a value</code>.
+  <em>Čtení</em> proměnné z vnější funkce <code>nonlocal</code> nepotřebuje, jen <em>přiřazení</em>. Změna uvnitř měnitelného objektu
+  (<code>lst.append(1)</code>, <code>d["k"] = 1</code>) také ne — to není přiřazení jména.
+</div>
+<table>
+  <tr><th>Klíčové slovo</th><th>Význam</th></tr>
+  <tr><td><code>global x</code></td><td>jméno <code>x</code> je na úrovni modulu</td></tr>
+  <tr><td><code>nonlocal x</code></td><td>jméno <code>x</code> je v nejbližší obklopující <em>funkci</em></td></tr>
+</table>
+
+<h3>Další typické chyby</h3>
+<div class="box trap">
+  <strong class="title">Wrapper zapomene vrátit výsledek</strong>
+  Původní funkce proběhne, ale volající dostane <code>None</code>.
+</div>
+<pre class="bad"><code>def loud(func):
+    def wrapper(*args, **kwargs):
+        print("volam")
+        func(*args, **kwargs)        # chybí return!
+    return wrapper
+
+@loud
+def add(a, b):
+    return a + b
+
+print(add(2, 3))</code></pre>
+<pre class="output">volam
+None</pre>
+<div class="box trap">
+  <strong class="title"><code>@retry</code> vs <code>@retry(times=3)</code></strong>
+  Dekorátor se třemi vrstvami <em>vždy</em> potřebuje závorky. <code>@retry</code> bez nich zavolá <code>retry(job)</code>, tedy
+  <code>times=job</code> — dostaneš zpět <code>decorator</code> místo funkce a <code>job()</code> spadne na <code>TypeError</code>
+  (chybí argument <code>func</code>).
+</div>
+
+<h3>Více dekorátorů nad sebou</h3>
+<p>Aplikují se zespodu nahoru: <code>@a @b def f</code> = <code>f = a(b(f))</code>.</p>
+<pre><code>def bold(f):
+    @functools.wraps(f)
+    def w():
+        return "&lt;b&gt;" + f() + "&lt;/b&gt;"
+    return w
+
+def italic(f):
+    @functools.wraps(f)
+    def w():
+        return "&lt;i&gt;" + f() + "&lt;/i&gt;"
+    return w
+
+@bold
+@italic
+def text():
+    return "hi"
+
+print(text())</code></pre>
+<pre class="output">&lt;b&gt;&lt;i&gt;hi&lt;/i&gt;&lt;/b&gt;</pre>
+
+<h3>Kde si zapamatovat stav</h3>
+<table>
+  <tr><th>Způsob</th><th>Kdy</th></tr>
+  <tr><td>proměnná v uzávěru + <code>nonlocal</code></td><td>stav je interní, zvenku ho nikdo nepotřebuje číst</td></tr>
+  <tr><td>atribut na funkci (<code>wrapper.x = ...</code>)</td><td>stav chceš číst zvenku (<code>add.x</code>); funkce je objekt, atributy mít smí</td></tr>
+  <tr><td>třída s <code>__call__</code></td><td>složitější stav a více metod</td></tr>
+</table>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Closure potkáš u UDF: lambda ve <code>.map(lambda r: r.x * factor)</code> si „zabalí“ proměnnou <code>factor</code> a Spark ji
+  serializuje a pošle na executory. Proto nesmí být v uzávěru nic nepřenositelného (SparkSession, připojení, otevřený soubor).
 </div>
 
 <h2>3. Context managery (<code>with</code>)</h2>
@@ -113,6 +354,14 @@ uvnitr bloku
 exit None</pre>
 
 <h3>Kratší zápis: <code>@contextmanager</code></h3>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  <code>with</code> je jako hotelový pokoj: při příjezdu dostaneš klíč a při odjezdu ho vrátíš, ať pobyt dopadl jakkoli.
+  Python za tebe zavolá „odjezd“ i tehdy, když uvnitř bloku nastane chyba.
+  <pre><code>with open("data.txt", "w", encoding="utf-8") as f:
+    f.write("ahoj")
+# soubor je tady už zavřený, i kdyby zápis selhal</code></pre>
+</div>
 <pre><code>from contextlib import contextmanager
 
 @contextmanager
@@ -127,6 +376,102 @@ def temporary_conf(conf: dict, key: str, value: str):
   <strong class="title">Spark analogie</strong>
   V notebooku jsi asi dělal <code>spark.conf.set("spark.sql.shuffle.partitions", 10)</code> a zapomněl to vrátit.
   Context manager tohle vrací automaticky.
+</div>
+
+<h3>Co se děje krok po kroku</h3>
+<ol>
+  <li>Vyhodnotí se výraz za <code>with</code> (<code>Demo()</code>) a zavolá se jeho <code>__enter__</code>.</li>
+  <li>Návratová hodnota <code>__enter__</code> se přiřadí za <code>as</code> (bez <code>as</code> se zahodí).</li>
+  <li>Proběhne tělo bloku.</li>
+  <li><code>__exit__(exc_type, exc, tb)</code> se zavolá <strong>vždy</strong> — po normálním konci i po výjimce. Bez výjimky dostane třikrát <code>None</code>.</li>
+  <li>Když <code>__exit__</code> vrátí pravdivou hodnotu, výjimka je potlačena. Jinak se šíří dál.</li>
+</ol>
+<p>S výjimkou v těle (třída <code>Demo</code> z příkladu výše):</p>
+<pre><code>with Demo():
+    raise ValueError("boom")</code></pre>
+<pre class="output">enter
+exit &lt;class 'ValueError'&gt;
+Traceback (most recent call last):
+  ...
+ValueError: boom</pre>
+<div class="box trap">
+  <strong class="title"><code>return True</code> v <code>__exit__</code> polyká chyby</strong>
+  Potlačí <em>všechny</em> výjimky z bloku, včetně skutečných bugů. Defaultně vracej <code>False</code>/<code>None</code>.
+</div>
+<pre class="bad"><code>class Quiet:
+    def __enter__(self):
+        return self
+    def __exit__(self, exc_type, exc, tb):
+        return True
+
+with Quiet():
+    1 / 0
+print("pokracuje")      # chyba beze stopy</code></pre>
+<pre class="output">pokracuje</pre>
+
+<h3><code>@contextmanager</code>: kde je hranice <code>__enter__</code> a <code>__exit__</code></h3>
+<p>Kód před <code>yield</code> je <code>__enter__</code>, hodnota za <code>yield</code> jde do <code>as</code>, kód po <code>yield</code> je <code>__exit__</code>.
+Výjimka z těla bloku se „vyhodí“ přímo na řádku <code>yield</code> — proto potřebuješ <code>try/finally</code>.</p>
+<pre class="good"><code>@contextmanager
+def opened(name):
+    print(f"open {name}")
+    try:
+        yield name.upper()          # hodnota pro `as`
+    finally:
+        print(f"close {name}")
+
+with opened("a.csv") as f:
+    print("pracuji s", f)</code></pre>
+<pre class="output">open a.csv
+pracuji s A.CSV
+close a.csv</pre>
+<pre class="bad"><code>@contextmanager
+def bad():
+    print("enter")
+    yield
+    print("cleanup")          # při výjimce se NEspustí
+
+with bad():
+    raise ValueError("boom")</code></pre>
+<pre class="output">enter
+Traceback (most recent call last):
+  ...
+ValueError: boom</pre>
+<div class="box trap">
+  <strong class="title">Chybí <code>try/finally</code></strong>
+  Úklid po <code>yield</code> bez <code>finally</code> při výjimce neproběhne — přesně ten případ, kvůli kterému <code>with</code> používáš.
+  Také platí: generátor v <code>@contextmanager</code> smí udělat právě jeden <code>yield</code>.
+</div>
+
+<h3><code>contextlib.suppress</code></h3>
+<p>Hotový context manager pro „tuhle konkrétní výjimku ignoruj“. Je čitelnější než <code>try: ... except X: pass</code>.</p>
+<pre><code>from contextlib import suppress
+
+cfg = {"a": 1}
+with suppress(KeyError):
+    del cfg["missing"]       # KeyError se potichu spolkne
+print(cfg)
+
+with suppress(KeyError):
+    1 / 0                    # ZeroDivisionError se NEspolkne</code></pre>
+<pre class="output">{'a': 1}
+Traceback (most recent call last):
+  ...
+ZeroDivisionError: division by zero</pre>
+<p>Po potlačené výjimce se zbytek bloku přeskočí a běh pokračuje za <code>with</code>. Potlačuj jen konkrétní typy, nikdy <code>suppress(Exception)</code>.</p>
+
+<h3>Srovnání způsobů</h3>
+<table>
+  <tr><th>Způsob</th><th>Výhoda</th><th>Kdy</th></tr>
+  <tr><td>třída s <code>__enter__</code>/<code>__exit__</code></td><td>stav v atributech (např. <code>elapsed</code>), přístup po bloku</td><td>objekt, který chceš číst i po <code>with</code></td></tr>
+  <tr><td><code>@contextmanager</code></td><td>krátký, <code>try/finally</code> na jednom místě</td><td>set/restore, open/close</td></tr>
+  <tr><td><code>contextlib.suppress</code></td><td>hotový</td><td>ignorování konkrétní výjimky</td></tr>
+</table>
+<p>Více manažerů najednou: <code>with open(a) as f, open(b) as g:</code> — ukončí se v opačném pořadí (nejdřív <code>g</code>, pak <code>f</code>).</p>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Stejný vzor řeší <code>df.cache()</code> ... <code>df.unpersist()</code>: když mezi nimi vyletí výjimka, cache zůstane obsazená.
+  Obalení do context manageru (<code>try/finally</code>) to řeší. Totéž pro dočasný checkpoint adresář nebo dočasnou konfiguraci.
 </div>
 
 <h2>4. Generátory (<code>yield</code>) — lenivost jako ve Sparku</h2>
@@ -150,6 +495,168 @@ po prvnim
   Zavolání generátorové funkce je jako transformace (<code>df.filter(...)</code>) — nic se nespočítá. Teprve
   <code>next()</code>, <code>for</code> nebo <code>list()</code> je „akce“ (<code>collect()</code>). Důsledek: chyba v těle
   (třeba validace parametru) vyletí až při první akci — v testu <code>test_chunked_is_lazy</code> to uvidíš.
+</div>
+
+<h3>Co se děje krok po kroku</h3>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Generátor je jako běžící pás v sushi baru: nedostaneš všechno najednou, ale jedno jídlo po druhém, a kuchyně nic
+  nevaří, dokud si nevıšimneš. Šetří paměť i čas.
+  <pre><code>def odpocet(n):
+    while n &gt; 0:
+        yield n
+        n -= 1
+
+for cislo in odpocet(3):
+    print(cislo)</code></pre>
+  <pre class="output">3
+2
+1</pre>
+</div>
+<h4>Průběh</h4>
+<ol>
+  <li><code>gen()</code> vytvoří objekt generátoru, tělo se nespustí.</li>
+  <li>První <code>next(g)</code> spustí tělo od začátku až po první <code>yield</code>; ten vrátí hodnotu a funkce se <em>pozastaví</em> (včetně lokálních proměnných).</li>
+  <li>Další <code>next(g)</code> pokračuje těsně za posledním <code>yield</code>.</li>
+  <li>Když tělo skončí, vyhodí se <code>StopIteration</code>; <code>for</code> ji zachytí a cyklus tiše skončí.</li>
+</ol>
+<div class="box why">
+  <strong class="title">Proč generátory</strong>
+  Zpracuješ soubor či tabulku větší než paměť po kouscích. Hodnoty vznikají „na požádání“, v paměti je vždy jen jedna (nebo jedna dávka).
+</div>
+
+<h3>Iterable vs iterator vs generátor</h3>
+<table>
+  <tr><th>Pojem</th><th>Co umí</th><th>Příklady</th><th>Opakované použití</th></tr>
+  <tr><td><strong>iterable</strong></td><td>má <code>__iter__</code>, vrací nový iterátor</td><td><code>list</code>, <code>dict</code>, <code>str</code>, <code>range</code></td><td>ano, libovolněkrát</td></tr>
+  <tr><td><strong>iterator</strong></td><td>má <code>__next__</code>, <code>__iter__</code> vrací sebe</td><td><code>iter(list)</code>, soubor, <code>zip</code>, <code>map</code>, <code>enumerate</code></td><td>ne, jednou se vyčerpá</td></tr>
+  <tr><td><strong>generátor</strong></td><td>iterátor vytvořený funkcí s <code>yield</code> nebo generator expression</td><td><code>chunked(...)</code>, <code>(x for x in ...)</code></td><td>ne</td></tr>
+</table>
+<pre><code>nums = [1, 2, 3]
+it = iter(nums)                 # iterable -&gt; iterator
+print(next(it), next(it), next(it))
+print(iter(it) is it, iter(nums) is nums)
+next(it)</code></pre>
+<pre class="output">1 2 3
+True False
+StopIteration</pre>
+<p>Cyklus <code>for x in obj:</code> je zkratka za:</p>
+<pre><code>it = iter(obj)
+while True:
+    try:
+        x = next(it)
+    except StopIteration:
+        break
+    ...   # tělo cyklu</code></pre>
+<div class="box trap">
+  <strong class="title">Generátor se vyčerpá</strong>
+  Druhé procházení je prázdné — bez chyby a bez varování. Chceš-li data použít víckrát, ulož je do <code>list</code>, nebo vytvoř generátor znovu.
+  Generátor také nemá <code>len()</code> ani indexování.
+</div>
+<pre class="bad"><code>g = (x * x for x in range(3))
+print(list(g))
+print(list(g))      # prázdné!
+len(g)</code></pre>
+<pre class="output">[0, 1, 4]
+[]
+TypeError: object of type 'generator' has no len()</pre>
+
+<h3>Generator expressions</h3>
+<p>Jako list comprehension, ale s kulatými závorkami a líně.</p>
+<table>
+  <tr><th></th><th>List comprehension</th><th>Generator expression</th></tr>
+  <tr><td>zápis</td><td><code>[x * x for x in xs]</code></td><td><code>(x * x for x in xs)</code></td></tr>
+  <tr><td>vznikne</td><td>celý <code>list</code> v paměti</td><td>generátor, hodnoty na požádání</td></tr>
+  <tr><td>opakované použití</td><td>ano</td><td>ne</td></tr>
+  <tr><td>vhodné pro</td><td>malá data, víc průchodů</td><td>jeden průchod (<code>sum</code>, <code>any</code>, <code>", ".join</code>)</td></tr>
+</table>
+<pre><code>print(sum(x * x for x in range(5)))        # závorky stačí ty od sum(...)
+
+def noisy(x):
+    print("check", x)
+    return x &gt; 1
+
+print(any(noisy(x) for x in [1, 2, 3]))      # any() skončí při prvním True</code></pre>
+<pre class="output">30
+check 1
+check 2
+True</pre>
+
+<h3>Pipeline generátorů</h3>
+<pre><code>def read_rows():
+    for i in range(1, 6):
+        print(f"read {i}")
+        yield i
+
+def only_even(rows):
+    for r in rows:
+        if r % 2 == 0:
+            yield r
+
+def double(rows):
+    for r in rows:
+        yield r * 2
+
+for x in double(only_even(read_rows())):
+    print("out", x)</code></pre>
+<pre class="output">read 1
+read 2
+out 4
+read 3
+read 4
+out 8
+read 5</pre>
+<p>Každá hodnota projde celým řetězcem a teprve pak se čte další — žádný mezivýsledek se neukládá celý.</p>
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  Podobně Spark spojí úzké transformace (<code>filter</code>, <code>select</code>) do jedné stage a řádky jimi protékají po jednom (pipelining).
+  Rozdíl: generátor běží v jednom procesu a jen jednou; Spark plán rozdělí na partitions a kdykoliv ho dokáže přepočítat.
+</div>
+
+<h3><code>yield from</code> stručně</h3>
+<p>Předá všechny hodnoty z jiného iterable. Je to zkratka za <code>for x in other: yield x</code>.</p>
+<pre><code>def flatten(batches):
+    for batch in batches:
+        yield from batch
+
+print(list(flatten([[1, 2], [3], []])))</code></pre>
+<pre class="output">[1, 2, 3]</pre>
+
+<h3>Vlastní iterátor: <code>__iter__</code> a <code>__next__</code></h3>
+<p>Generátor je nejpohodlnější, ale iterátor jde napsat i ručně — takhle vypadá protokol, který <code>for</code> používá:</p>
+<pre><code>class Countdown:
+    def __init__(self, start):
+        self.current = start
+
+    def __iter__(self):
+        return self                      # iterátor je sám sobě iterable
+
+    def __next__(self):
+        if self.current &lt;= 0:
+            raise StopIteration          # signál "konec"
+        value = self.current
+        self.current -= 1
+        return value
+
+cd = Countdown(3)
+print(list(cd))
+print(list(cd))</code></pre>
+<pre class="output">[3, 2, 1]
+[]</pre>
+<p>Chceš-li opakovaně použitelnou <em>kolekci</em>, nech <code>__iter__</code> vracet <strong>nový</strong> iterátor při každém volání:</p>
+<pre><code>class Bag:
+    def __init__(self, items):
+        self._items = list(items)
+
+    def __iter__(self):
+        yield from self._items          # __iter__ jako generátor = nový iterátor pokaždé
+
+b = Bag([1, 2])
+print(list(b), list(b))</code></pre>
+<pre class="output">[1, 2] [1, 2]</pre>
+<div class="box tip">
+  <strong class="title">Kolekce vs. iterátor</strong>
+  Kolekce (třída <code>RowBatch</code> v cvičení) má <code>__iter__</code>, který vrací nový iterátor. Samotný iterátor navíc potřebuje <code>__next__</code>.
 </div>
 
 <h2>5. Magic / dunder metody</h2>
@@ -192,13 +699,102 @@ True Q(1)</pre>
   a u <code>+</code> vyhodí <code>TypeError</code>. Test <code>test_money_add_non_money_raises_type_error</code> to ověřuje.
 </div>
 
+<h3><code>__repr__</code> vs <code>__str__</code></h3>
+<pre><code>class Tag:
+    def __init__(self, name):
+        self.name = name
+    def __repr__(self):
+        return f"Tag({self.name!r})"
+    def __str__(self):
+        return self.name
+
+print(Tag("x"))
+print([Tag("x")])        # kontejnery vypisují prvky přes repr
+print(f"{Tag('x')}")</code></pre>
+<pre class="output">x
+[Tag('x')]
+x</pre>
+
+<h3><code>__eq__</code> a <code>__hash__</code></h3>
+<div class="box trap">
+  <strong class="title">Definuješ <code>__eq__</code> a <code>__hash__</code> zmizí</strong>
+  Python v takovém případě nastaví <code>__hash__ = None</code>: objekt už nejde dát do <code>set</code> ani použít jako klíč.
+  Hash počítej ze stejných hodnot, které porovnává <code>__eq__</code> (a jen z neměnných).
+</div>
+<pre class="bad"><code>class A:
+    def __init__(self, x):
+        self.x = x
+    def __eq__(self, other):
+        return isinstance(other, A) and self.x == other.x
+
+hash(A(1))</code></pre>
+<pre class="output">TypeError: unhashable type: 'A'</pre>
+
+<h3><code>__add__</code>, <code>__radd__</code> a <code>sum()</code> krok po kroku</h3>
+<p><code>sum([a, b, c])</code> počítá <code>0 + a + b + c</code>. Výraz <code>0 + a</code> zkusí nejdřív <code>int.__add__(0, a)</code> — ten vrátí <code>NotImplemented</code> — a teprve pak <code>a.__radd__(0)</code>.</p>
+<pre><code>class Km:
+    def __init__(self, v):
+        self.v = v
+    def __repr__(self):
+        return f"Km({self.v})"
+    def __add__(self, other):
+        if not isinstance(other, Km):
+            return NotImplemented
+        return Km(self.v + other.v)
+    def __radd__(self, other):
+        if other == 0:                  # počáteční hodnota sum()
+            return self
+        return NotImplemented
+
+print(sum([Km(1), Km(2), Km(3)]))
+Km(1) + 5</code></pre>
+<pre class="output">Km(6)
+TypeError: unsupported operand type(s) for +: 'Km' and 'int'</pre>
+
+<h3>Řazení: <code>__lt__</code> a <code>functools.total_ordering</code></h3>
+<p><code>sorted()</code> a <code>max()</code> si vystačí s <code>__lt__</code>. Ostatní operátory (<code>&lt;=</code>, <code>&gt;</code>, <code>&gt;=</code>) by se musely dopsat ručně. <code>@total_ordering</code> je odvodí z <code>__eq__</code> a jednoho z <code>__lt__</code>/<code>__le__</code>/<code>__gt__</code>/<code>__ge__</code>:</p>
+<pre><code>from functools import total_ordering
+
+@total_ordering
+class Version:
+    def __init__(self, major, minor):
+        self.major, self.minor = major, minor
+    def _key(self):
+        return (self.major, self.minor)
+    def __eq__(self, other):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return self._key() == other._key()
+    def __lt__(self, other):
+        if not isinstance(other, Version):
+            return NotImplemented
+        return self._key() &lt; other._key()
+
+print(Version(1, 2) &lt;= Version(1, 3), Version(2, 0) &gt; Version(1, 9), Version(1, 2) &gt;= Version(1, 2))</code></pre>
+<pre class="output">True True True</pre>
+<p>Bez dekorátoru by <code>Version(1, 2) &lt;= Version(1, 3)</code> skončilo <code>TypeError: '&lt;=' not supported between instances of 'Version' and 'Version'</code>. V lekci 02 to za tebe udělá <code>@dataclass(order=True)</code>.</p>
+
+<h3><code>__len__</code>, <code>__bool__</code> a ostatní kontejnerové metody</h3>
+<ul>
+  <li><code>if x:</code> zkusí <code>__bool__</code>; když chybí, použije <code>__len__</code> (prázdné = <code>False</code>); když nemá ani jedno, je objekt vždy pravdivý.</li>
+  <li><code>x in obj</code> zkusí <code>__contains__</code>; když chybí, projde <code>__iter__</code>.</li>
+  <li><code>for</code> bez <code>__iter__</code> použije <code>__getitem__</code> s indexy 0, 1, 2, ... dokud nepřijde <code>IndexError</code> (historický protokol).</li>
+</ul>
+
+<div class="box spark">
+  <strong class="title">Spark analogie</strong>
+  <code>pyspark.sql.Column</code> přetěžuje dunder metody: <code>F.col("a") + 1</code> (<code>__add__</code>), <code>F.col("a") &gt; 5</code> (<code>__gt__</code>),
+  <code>df["a"]</code> (<code>__getitem__</code>). Výsledkem není <code>bool</code>, ale nový objekt <code>Column</code> (výraz). Proto se podmínky skládají
+  přes <code>&amp;</code>/<code>|</code> v závorkách a <code>if F.col("a") == 1:</code> spadne na <code>ValueError: Cannot convert column into bool</code>.
+</div>
+
 <h2>Shrnutí pro cvičení</h2>
 <ul>
-  <li><code>build_column_list</code>, <code>describe_options</code> — <code>*args</code>, <code>**kwargs</code>, keyword-only.</li>
-  <li><code>call_counter</code>, <code>retry</code> — dekorátory, <code>functools.wraps</code>, atribut na funkci.</li>
-  <li><code>Timer</code> (třída) a <code>temporary_env</code> (<code>@contextmanager</code>) — <code>try/finally</code>.</li>
-  <li><code>chunked</code> — generátor.</li>
-  <li><code>Money</code>, <code>RowBatch</code> — dunder metody (v lekci 02 uvidíš, kolik z nich za tebe napíše <code>@dataclass</code>).</li>
+  <li><code>build_column_list</code>, <code>describe_options</code> — <code>*args</code>, <code>**kwargs</code>, keyword-only (sekce 1).</li>
+  <li><code>call_counter</code>, <code>retry</code> — dekorátory, closures, <code>functools.wraps</code>, atribut na funkci; <code>retry</code> validuje <code>times</code> hned při <code>retry(...)</code> (sekce 2).</li>
+  <li><code>Timer</code> (třída) a <code>temporary_env</code> (<code>@contextmanager</code>) — <code>try/finally</code>, výjimka se nesmí polknout (sekce 3).</li>
+  <li><code>chunked</code> — generátor; je líný, chyba vyletí až při prvním <code>next()</code>; vstup může být i generátor (sekce 4).</li>
+  <li><code>Money</code>, <code>RowBatch</code> — dunder metody, <code>NotImplemented</code>, <code>__radd__</code> pro <code>sum()</code>, <code>__iter__</code> (v lekci 02 uvidíš, kolik z nich za tebe napíše <code>@dataclass</code>).</li>
 </ul>
 
 <footer class="next"><a href="00_datatypes.html">← 00 Datové typy</a><a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy →</a></footer>

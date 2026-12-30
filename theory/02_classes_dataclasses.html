@@ -11,6 +11,7 @@
   <a href="index.html">Přehled</a>
   <a href="00_datatypes.html">00 Datové typy</a>
   <a href="01_python_basics.html">01 Python basics</a>
+  <a href="01b_classes_basics.html">01b Třídy jednoduše</a>
   <a href="02_classes_dataclasses.html" class="active">02 Třídy &amp; dataclassy</a>
   <a href="02b_spark_basics.html">02b Základy Sparku</a>
   <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
@@ -18,6 +19,7 @@
   <a href="05_timezones.html">05 Časové zóny</a>
   <a href="06_logging.html">06 Logging</a>
   <a href="07_writing_tests.html">07 Psaní testů</a>
+  <a href="08_advanced_python.html">08 Pokročilý Python</a>
   <a href="testing.html">Testování</a>
 </nav>
 <main>
@@ -410,7 +412,7 @@ class Tabulka:
 print(Tabulka("orders", 5))</code></pre>
   <pre class="output">Tabulka(nazev='orders', radku=5)</pre>
 </div>
-<p>V lekci 01 jsi u <code>Money</code> ručně psal <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>. Dataclass je vygeneruje z <strong>anotací</strong>
+<p>V lekci 08 (volitelná) jsi u <code>Money</code> ručně psal <code>__init__</code>, <code>__repr__</code>, <code>__eq__</code>. Dataclass je vygeneruje z <strong>anotací</strong>
 na úrovni třídy (<code>nazev: typ</code> nebo <code>nazev: typ = default</code>). Anotace určují pořadí a názvy polí; typy se za běhu <em>nekontrolují</em>.</p>
 <pre><code>from dataclasses import dataclass, field, fields, replace
 

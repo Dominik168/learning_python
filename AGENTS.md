@@ -53,11 +53,22 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
   `dedupe_preserve_order`, `count_by_key`, `merge_configs`.
 - **Klíčová past:** `isinstance(True, int)` je `True` -> záleží na pořadí podmínek.
 
-### Lekce 01 — Python basics (`01_python_basics`)
-- **Témata:** `*args`/`**kwargs`, keyword-only, closures, dekorátory (i s parametry), `functools.wraps`, context
-  managery (`with`, `@contextmanager`), generátory a lenost, dunder metody.
-- **Cvičení:** `build_column_list`, `describe_options`, `call_counter`, `retry`, `Timer`, `temporary_env`, `chunked`,
-  `Money`, `RowBatch`.
+### Lekce 01 — Python basics, jednoduše (`01_python_basics`)
+- **Záměrně jednoduchá** (student chtěl základní principy a jednoduchá cvičení).
+- **Témata:** funkce, parametry a výchozí hodnoty, pojmenované argumenty, seznamy a cyklus `for`, slovníky, texty a f-stringy,
+  ošetření chyby, `*args`/`**kwargs`, funkce jako hodnota.
+- **Cvičení:** `greet`, `average`, `even_numbers`, `word_lengths`, `count_letter`, `safe_divide`, `join_names`, `format_options`,
+  `apply_twice`.
+
+### Lekce 01b — Třídy jednoduše (`01b_classes_basics`)
+- **Témata:** třída vs objekt, `self`, `__init__`, atributy, metody, `_soukromé`, getter a setter (klasické `get_`/`set_` i `@property`),
+  vlastnost jen ke čtení, vypočítaná vlastnost, sdílený seznam jako past.
+- **Cvičení:** `Counter`, `Product` (getter a setter), `BankAccount`, `Rectangle`, `ShoppingList`.
+
+### Lekce 08 — Pokročilý Python, volitelné (`08_advanced_python`)
+- Původní těžší lekce 01: `*args`/`**kwargs` podrobně, closures, dekorátory, context managery, generátory, dunder metody.
+- **Cvičení:** `build_column_list`, `describe_options`, `call_counter`, `retry`, `Timer`, `temporary_env`, `chunked`, `Money`, `RowBatch`.
+- Pro zbytek kurzu není povinná, **jen lekce 06 (`log_execution`) potřebuje základ dekorátorů** — tam student projde sekci Dekorátory z lekce 08.
 
 ### Lekce 02 — Třídy a dataclassy (`02_classes_dataclasses`)
 - **Témata:** třída vs instance, `self`, `_private`, `@property` + setter, `@staticmethod`/`@classmethod`,
@@ -100,9 +111,11 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
 
 ### Lekce 07 — Psaní testů (`07_writing_tests`)
 - **Specialita:** student tentokrát **píše testy**, ne kód. Testovaný kód je hotový v `src/07_writing_tests/kod.py`
-  (`apply_discount`, `normalize_sku`, `Cart`, `read_prices`). Student doplňuje `tests/exercises/test_07_writing_tests.py`
+  (`apply_discount`, `normalize_sku`, `Cart`, `read_prices`, `checkout`, `main` jako CLI). Student piše testy na TŘECH úrovních:
+  unit, integrační (`@pytest.mark.integration`, `capsys`, `tmp_path`) a e2e (`@pytest.mark.e2e`, `subprocess`, návratový kód, stdout/stderr).
+  Student doplňuje `tests/exercises/test_07_writing_tests.py`
   (první test je vzor, ostatní mají `pytest.fail("TODO")`).
-- **Kontrola kvality testů:** `tests/exercises/test_07_writing_tests_detect_bugs.py` pustí studentovy testy proti 9
+- **Kontrola kvality testů:** `tests/exercises/test_07_writing_tests_detect_bugs.py` pustí studentovy testy proti 16
   "mutantům" (`tests/_mutants.py`, kopie `kod.py` s jednou chybou); každý mutant musí nějaký test chytit. Bez zelených testů nad
   správným kódem není kontrola platná.
 - **Referční řešení:** `tests/unit/test_07_writing_tests.py` (neukazovat předem); `tests/unit/test_07_mutants_are_catchable.py`
@@ -185,13 +198,15 @@ black src tests ; isort src tests                # formátování
 |---|---|---|---|
 | 00 | ne | 0/8 | |
 | 01 | ne | 0/9 | |
+| 01b | ne | 0/5 tříd | |
 | 02 | ne | 0/3 | |
 | 02b | ne | 0/9 | |
 | 03 | ne | 0/7 | |
 | 04 | ne | 0/6 | |
 | 05 | ne | 0/8 | |
 | 06 | ne | 0/7 | |
-| 07 | ne | 1/10 (+0/9 mutantů) | |
+| 07 | ne | 1/18 (+0/16 mutantů) | |
+| 08 (volitelná) | ne | 0/9 | |
 | Capstone | ne | 0/3 soubory | |
 
 Aktuální krok: prostředí nainstalované, začíná lekce 00 (`classify_value`).

@@ -26,6 +26,7 @@ addopts = "-ra"
 markers = [
     "spark: test potrebuje lokalni SparkSession (pomalejsi start)",
     "integration: end-to-end test se skutecnou SparkSession a soubory na disku",
+    "e2e: test spousti cely program jako samostatny proces",
 ]
 
 [tool.black]

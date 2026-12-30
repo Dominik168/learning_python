@@ -11,6 +11,7 @@
   <a href="index.html" class="active">Přehled</a>
   <a href="00_datatypes.html">00 Datové typy</a>
   <a href="01_python_basics.html">01 Python basics</a>
+  <a href="01b_classes_basics.html">01b Třídy jednoduše</a>
   <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
   <a href="02b_spark_basics.html">02b Základy Sparku</a>
   <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
@@ -18,6 +19,7 @@
   <a href="05_timezones.html">05 Časové zóny</a>
   <a href="06_logging.html">06 Logging</a>
   <a href="07_writing_tests.html">07 Psaní testů</a>
+  <a href="08_advanced_python.html">08 Pokročilý Python</a>
   <a href="testing.html">Testování</a>
   <a href="#capstone">Capstone</a>
 </nav>
@@ -57,14 +59,15 @@ black . ; isort .                             # formátování (line-length 120)
 <h2>Lekce</h2>
 <div class="cards">
   <a class="card" href="00_datatypes.html"><h3>00 Datové typy</h3><p>int/float/bool/None, Decimal pro peníze, list/dict/set/tuple, mutabilita, mutable default past, type hinty.</p></a>
-  <a class="card" href="01_python_basics.html"><h3>01 Python basics</h3><p>*args/**kwargs, dekorátory, context managery, generátory, dunder metody.</p></a>
+  <a class="card" href="01_python_basics.html"><h3>01 Python basics</h3><p>Pro začátečníky: funkce, parametry, seznamy, slovníky, cykly, chyby, *args/**kwargs. Jednoduchá cvičení.</p></a>
+  <a class="card" href="01b_classes_basics.html"><h3>01b Třídy jednoduše</h3><p>Třída, objekt, atributy, metody, getter a setter (@property). Pišeš košík, účet, produkt.</p></a>
   <a class="card" href="02_classes_dataclasses.html"><h3>02 Třídy &amp; dataclassy</h3><p>__init__, _private, @property, @staticmethod, @classmethod, @dataclass, field(default_factory).</p></a>
   <a class="card" href="02b_spark_basics.html"><h3>02b Základy Sparku</h3><p>Pro úplné začátečníky: co je Spark, DataFrame, lenost, filter, select, groupBy, join, NULL a SQL. Bez předchozí znalosti Sparku.</p></a>
   <a class="card" href="03_pyspark_transformations.html"><h3>03 PySpark transformace</h3><p>Dependency injection SparkSession, transformace jako třídy, TYPE_CHECKING, Protocol.</p></a>
   <a class="card" href="04_inheritance_abc.html"><h3>04 Dědičnost &amp; ABC</h3><p>ABC, @abstractmethod, Template Method, super(), loader pattern, polymorfismus.</p></a>
   <a class="card" href="05_timezones.html"><h3>05 Časové zóny</h3><p>Naive vs aware datetime, UTC, zoneinfo, DST (díra a fold), počítání s časem, Spark session time zone a to_utc_timestamp.</p></a>
   <a class="card" href="06_logging.html"><h3>06 Logging</h3><p>Proč nikdy print(), loggery, handlery, hierarchie a propagate, lazy formátování, exc_info, tajemství, dekorátor, caplog.</p></a>
-  <a class="card" href="07_writing_tests.html"><h3>07 Psaní testů</h3><p>Napíšeš testy k hotovému kódu: assert, parametrize, raises, fixtures, tmp_path. Kontrola, že tvé testy chytí záměrné chyby (mutanty).</p></a>
+  <a class="card" href="07_writing_tests.html"><h3>07 Psaní testů</h3><p>Napíšeš unit, integrační i e2e testy k hotovému kódu: assert, parametrize, raises, fixtures, tmp_path, capsys, subprocess. Kontrola, že tvé testy chytí záměrné chyby (mutanty).</p></a>
   <a class="card" href="testing.html"><h3>Testování</h3><p>pytest od základů, fixtures, parametrize, mark, MagicMock, patch, TDD, coverage a úvod do GitHub Actions CI.</p></a>
 </div>
 

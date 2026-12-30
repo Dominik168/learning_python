@@ -1,9 +1,15 @@
-"""Lekce 07 -- CVICENI: napis testy ke ``src/07_writing_tests/kod.py``.
+"""Lekce 07 -- CVICENI: napis testy ke ``src/07_writing_tests/kod.py`` na TRECH urovnich.
+
+* unit        -- jedna funkce nebo trida (apply_discount, normalize_sku, Cart, read_prices),
+* integracni  -- vic casti dohromady v jednom procesu (checkout = soubor + cenik + kosik + sleva; main s capsys),
+* e2e         -- cely program jako skutecny proces (subprocess): jen argumenty, stdout, stderr, navratovy kod.
 
 Postup: precti ``theory/07_writing_tests.html`` a ``kod.py`` (docstringy rikaji, co ma kod delat).
 Pak nahrad v kazdem testu radek ``pytest.fail(...)`` svym testem. Prvni test je hotovy jako vzor.
 
     pytest tests/exercises/test_07_writing_tests.py -v
+    pytest tests/exercises/test_07_writing_tests.py -m integration -v    # jen integracni
+    pytest tests/exercises/test_07_writing_tests.py -m e2e -v            # jen e2e
 
 Druhy soubor (``test_07_writing_tests_detect_bugs.py``) pusti tvoje testy proti verzim kodu
 s umyslnou chybou a over, ze je chytis. Spust ho az kdyz jsou tvoje testy zelene:
@@ -14,13 +20,15 @@ s umyslnou chybou a over, ze je chytis. Spust ho az kdyz jsou tvoje testy zelene
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from tests._mutants import VARIANT_ENV, load_variant
+from tests._mutants import VARIANT_ENV, load_variant, variant_script
 
 
 @pytest.fixture(scope="module")
@@ -31,6 +39,25 @@ def m() -> ModuleType:
 @pytest.fixture
 def cart(m: ModuleType):
     return m.Cart()
+
+
+@pytest.fixture
+def prices_file(tmp_path: Path) -> Path:
+    """HOTOVO: cenik ``prices.csv`` se zbozim ``a`` (10.00) a ``b`` (5.00)."""
+    path = tmp_path / "prices.csv"
+    path.write_text("sku,price\na,10.00\nb,5.00\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def script(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    """HOTOVO: cesta k ``kod.py``, ktery se da spustit jako program."""
+    return variant_script(os.getenv(VARIANT_ENV, "kod"), tmp_path_factory.mktemp("script"))
+
+
+def run_cli(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    """HOTOVO: spusti program jako novy proces. Vysledek ma ``returncode``, ``stdout`` a ``stderr``."""
+    return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, timeout=60)
 
 
 # --- apply_discount ---------------------------------------------------------
@@ -103,4 +130,70 @@ def test_read_prices_skips_invalid_rows(m: ModuleType, tmp_path: Path) -> None:
     a radek s cenou "abc". Over, ze vysledek obsahuje jen dva platne radky.
     Hint: ``tmp_path`` je docasna slozka, kterou pytest sam uklidi.
     """
+    pytest.fail("TODO: napis test")
+
+
+# --- INTEGRACNI testy: vic casti dohromady, stale v jednom procesu ----------
+# Hint: fixture ``prices_file`` ti dava hotovy cenik (a = 10.00, b = 5.00). Oznac testy ``@pytest.mark.integration``.
+
+
+@pytest.mark.integration
+def test_checkout_totals_order_with_discount(m: ModuleType, prices_file: Path) -> None:
+    """TODO: ``m.checkout(prices_file, "a:2,b", 10)`` -> (2 * 10 + 5) po 10% sleve = Decimal("22.50")."""
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.integration
+def test_checkout_default_qty_is_one_and_ignores_case(m: ModuleType, prices_file: Path) -> None:
+    """TODO: objednavka ``"A, B"`` (velka pismena, mezera, bez poctu) -> kazde zbozi 1 kus = Decimal("15.00")."""
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.integration
+def test_checkout_rejects_unknown_sku(m: ModuleType, prices_file: Path) -> None:
+    """TODO: objednavka s neznamym zbozim (napr. ``"a,x"``) -> ValueError se zpravou ``unknown sku: X``."""
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.integration
+def test_main_prints_total_and_returns_zero(
+    m: ModuleType, prices_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TODO: zavolej ``m.main(["--prices", str(prices_file), "--order", "a:2,b", "--discount", "10"])`` primo
+    (bez novych procesu). Over navratovy kod 0 a ze ``capsys.readouterr().out`` je ``"TOTAL 22.50\\n"``.
+    ``capsys`` je fixture, ktera zachyti, co program vypsal (``out`` = stdout, ``err`` = stderr).
+    """
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.integration
+def test_main_reports_error_on_stderr_and_returns_one(
+    m: ModuleType, prices_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """TODO: neznamy SKU (``--order x``) -> ``main`` vrati 1, chyba ``ERROR: unknown sku: X`` je na stderr
+    a stdout je prazdny.
+    """
+    pytest.fail("TODO: napis test")
+
+
+# --- E2E testy: cely program jako skutecny proces ---------------------------
+# Hint: pouzij ``run_cli(script, "--prices", str(prices_file), ...)``. Oznac testy ``@pytest.mark.e2e``.
+# E2E test zna jen to, co vidi uzivatel: argumenty dovnitr, stdout/stderr a navratovy kod ven.
+
+
+@pytest.mark.e2e
+def test_cli_prints_total(script: Path, prices_file: Path) -> None:
+    """TODO: spust program s ``--order a:2,b --discount 10``; navratovy kod 0 a stdout je ``TOTAL 22.50``."""
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.e2e
+def test_cli_fails_on_unknown_sku(script: Path, prices_file: Path) -> None:
+    """TODO: neznamy SKU -> navratovy kod 1, ``unknown sku: X`` ve stderr, stdout prazdny."""
+    pytest.fail("TODO: napis test")
+
+
+@pytest.mark.e2e
+def test_cli_without_arguments_shows_usage(script: Path) -> None:
+    """TODO: program bez argumentu -> kod 2 (tak koncil argparse) a ve stderr je text ``usage``."""
     pytest.fail("TODO: napis test")

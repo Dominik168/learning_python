@@ -64,7 +64,7 @@ vrať se do `learning_python/theory`:
 - **PySpark transformace (`withColumn`, `filter`, `groupBy`, `union`)** → lekce `03_pyspark_transformations`
 - **UTC konverze, `F.to_utc_timestamp`** → lekce `05_timezones`
 - **Logging, `logger.warning`** → `06_logging`
-- **`@dataclass`, mutable default past** → `00_datatypes`, `01_python_basics`
+- **`@dataclass`, mutable default past** → `00_datatypes`, `01b_classes_basics`
 
 ## Databáze (PostgreSQL) — 4. krok
 
@@ -113,5 +113,5 @@ navrhnout i ověřit):
   vlastní test) — ověř, že tvůj kód škáluje na víc zdrojů beze změny.
 - Přidej `TableNameLoader`-styl alternativu — třeba `JsonLoader(BaseLoader)`,
   co čte JSON místo CSV, a napiš k němu vlastní testy.
-- Zkus přidat `retry` logiku do `run()` (dekorátor `retry` z lekce `01_python_basics`)
+- Zkus přidat `retry` logiku do `run()` (dekorátor `retry` z lekce `08_advanced_python`)
   — co když `load_source_data()` občas selže?

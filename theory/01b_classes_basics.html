@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>01b Třídy jednoduše — learning_python</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<nav class="top">
+  <a href="index.html">Přehled</a>
+  <a href="00_datatypes.html">00 Datové typy</a>
+  <a href="01_python_basics.html">01 Python basics</a>
+  <a href="01b_classes_basics.html" class="active">01b Třídy jednoduše</a>
+  <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
+  <a href="02b_spark_basics.html">02b Základy Sparku</a>
+  <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
+  <a href="04_inheritance_abc.html">04 Dědičnost &amp; ABC</a>
+  <a href="05_timezones.html">05 Časové zóny</a>
+  <a href="06_logging.html">06 Logging</a>
+  <a href="07_writing_tests.html">07 Psaní testů</a>
+  <a href="08_advanced_python.html">08 Pokročilý Python</a>
+  <a href="testing.html">Testování</a>
+</nav>
+<main>
+<h1>01b — Třídy jednoduše: atributy, metody, getter a setter</h1>
+<p class="subtitle">Cvičení: <code>src/01b_classes_basics/cviceni.py</code> · testy: <code>pytest tests/exercises/test_01b_classes_basics.py -v</code></p>
+
+<h2>Jednoduše: o co tu jde</h2>
+<p>Třída je <strong>šablona</strong> na věci, které si něco pamatují a něco umí. Třeba "bankovní účet" si pamatuje zůstatek
+(<strong>atributy</strong>) a umí vložit a vybrat peníze (<strong>metody</strong>). Z jedné šablony uděláš libovolný počet
+<strong>objektů</strong>, každý s vlastními hodnotami. A <strong>getter</strong> a <strong>setter</strong> jsou hlídač u dveří:
+řídí, kdo smí hodnotu číst a co se do ní smí zapsat.</p>
+<table>
+  <tr><th>Pojem</th><th>Jednoduše</th></tr>
+  <tr><td>třída</td><td>Šablona, formulář nebo razítko. Např. <code>BankAccount</code>.</td></tr>
+  <tr><td>objekt (instance)</td><td>Jeden konkrétní kus podle šablony. Např. účet Evy.</td></tr>
+  <tr><td>atribut</td><td>Údaj, který si objekt pamatuje: <code>balance</code>.</td></tr>
+  <tr><td>metoda</td><td>Funkce, která patří objektu: <code>deposit(50)</code>.</td></tr>
+  <tr><td><code>self</code></td><td>"Já sám": ten konkrétní objekt, na kterém se metoda volá.</td></tr>
+  <tr><td><code>__init__</code></td><td>Zavolá se hned při vzniku objektu a nastaví počáteční hodnoty.</td></tr>
+  <tr><td>getter</td><td>Způsob, jak hodnotu <strong>přečíst</strong> (někdy s kontrolou nebo výpočtem).</td></tr>
+  <tr><td>setter</td><td>Způsob, jak hodnotu <strong>zapsat</strong> s kontrolou ("cena nesmí být záporná").</td></tr>
+</table>
+<div class="box tip">
+  <strong class="title">Když se ztratíš</strong>
+  Přečti sekce 1 až 3 a udělej cvičení <code>Counter</code>. Getter a setter (sekce 4 a 5) se naučíš u cvičení <code>Product</code>.
+</div>
+
+<h2>1. Třída a objekt</h2>
+<pre><code>class Counter:
+    def __init__(self, start=0):
+        self.count = start          # atribut: údaj uložený v objektu
+
+    def increment(self, step=1):    # metoda: funkce uvnitř třídy
+        self.count += step
+
+a = Counter()        # vznikne objekt, zavolá se __init__ (start je 0)
+b = Counter(10)      # další objekt, nezávislý na prvním
+a.increment()
+a.increment(5)
+print(a.count, b.count)</code></pre>
+<pre class="output">6 10</pre>
+<ul>
+  <li><code>class Counter:</code> — definice šablony.</li>
+  <li><code>Counter()</code> — <strong>vytvoří objekt</strong>. Závorky jsou důležité.</li>
+  <li><code>self.count</code> — atribut patřící tomuto objektu. Každý objekt má vlastní: <code>a</code> a <code>b</code> se neovlivňují.</li>
+  <li><code>a.increment(5)</code> — zavolá metodu. Python sám předá <code>a</code> jako <code>self</code>.</li>
+</ul>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Třída je formulář "žádost o občanku" a objekt je vyplněná žádost jedné konkrétní osoby. Formulář je jeden, vyplněných žádostí
+  může být tisíc a každá má jiná jména a data. <code>self</code> je políčko "vyplnil: tenhle člověk".
+</div>
+<div class="box trap">
+  <strong class="title">Nejčastější chyba: zapomenuté self</strong>
+  Každá metoda začíná parametrem <code>self</code> a k atributům se přistupuje přes <code>self.</code>. Zápis <code>count = start</code>
+  (bez <code>self.</code>) vytvoří jen obyčejnou proměnnou, která po skončení metody zmizí.
+</div>
+
+<h2>2. Metody: co objekt umí</h2>
+<p>Metoda je funkce s <code>self</code> navíc. Může číst a měnit atributy, brát parametry a vracet hodnotu:</p>
+<pre><code>class Rectangle:
+    def __init__(self, width, height):
+        self.width = width
+        self.height = height
+
+    def area(self):                  # vrací hodnotu
+        return self.width * self.height
+
+    def grow(self, k):               # mění objekt, nic nevrací
+        self.width *= k
+        self.height *= k
+
+r = Rectangle(2, 3)
+print(r.area())
+r.grow(2)
+print(r.area())</code></pre>
+<pre class="output">6
+24</pre>
+
+<h2>3. Soukromé atributy s podtržítkem</h2>
+<p>Atribut se jménem začínajícím <code>_</code> (třeba <code>self._balance</code>) je <strong>dohoda</strong>: "tohle je vnitřní věc,
+zvenku na to nesahej". Python ho nezamkne, ale každý programátor ví, že se nemá měnit napřímo. Důvod: aby se dalo hlídat, co se do něj
+zapisuje. K tomu slouží getter a setter.</p>
+
+<h2>4. Getter a setter: dva způsoby</h2>
+<h3>Způsob A: obyčejné metody get a set (jak to znáš z jiných jazyků)</h3>
+<pre><code>class Product:
+    def __init__(self, price):
+        self._price = price
+
+    def get_price(self):                   # GETTER
+        return self._price
+
+    def set_price(self, value):            # SETTER
+        if value &lt; 0:
+            raise ValueError("price must not be negative")
+        self._price = value
+
+p = Product(100)
+p.set_price(120)
+print(p.get_price())</code></pre>
+<pre class="output">120</pre>
+
+<h3>Způsob B: <code>@property</code> (tak se to dělá v Pythonu)</h3>
+<p>Funguje stejně, ale zvenku to vypadá jako obyčejný atribut: <code>p.price</code> místo <code>p.get_price()</code>.</p>
+<pre><code>class Product:
+    def __init__(self, price):
+        self.price = price                 # zavolá SETTER, takže se hned zkontroluje
+
+    @property
+    def price(self):                       # GETTER: p.price
+        return self._price
+
+    @price.setter
+    def price(self, value):                # SETTER: p.price = 120
+        if value &lt; 0:
+            raise ValueError("price must not be negative")
+        self._price = value
+
+p = Product(100)
+p.price = 120          # volá setter
+print(p.price)         # volá getter
+p.price = -5           # ValueError: price must not be negative</code></pre>
+<pre class="output">120
+ValueError: price must not be negative</pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Getter a setter jsou jako recepce u vchodu do budovy. Kdokoli se může zeptat "kolik je cena?" (getter), ale zápis nové
+  ceny projde přes recepční, která zkontroluje, že je to rozumné číslo (setter). Dovnitř se nedostane nic špatného.
+</div>
+<div class="box trap">
+  <strong class="title">Pozor na pojmenování</strong>
+  Uvnitř setteru zapisuj do <code>self._price</code> (s podtržítkem), ne do <code>self.price</code>. Zápis <code>self.price = value</code>
+  by zavolal setter znovu a ten zase znovu... a program spadne na "maximum recursion depth exceeded".
+</div>
+
+<h2>5. Jen ke čtení a vypočítané hodnoty</h2>
+<p>Když property nemá setter, <strong>nejde ji zapsat</strong>. Hodí se na údaje, které se mají měnit jen metodami:</p>
+<pre><code>class BankAccount:
+    def __init__(self, balance=0):
+        self._balance = balance
+
+    @property
+    def balance(self):                # jen getter
+        return self._balance
+
+    def deposit(self, amount):        # změna jde jen touto cestou
+        if amount &lt;= 0:
+            raise ValueError("amount must be positive")
+        self._balance += amount
+
+acc = BankAccount(100)
+acc.deposit(50)
+print(acc.balance)
+acc.balance = 5       # AttributeError: property has no setter</code></pre>
+<pre class="output">150
+AttributeError: property 'balance' of 'BankAccount' object has no setter</pre>
+<p>Property může také hodnotu <strong>vypočítat</strong>. Nic se neukládá a volá se bez závorek:</p>
+<pre><code>class Rectangle:
+    ...
+    @property
+    def is_square(self):
+        return self.width == self.height
+
+print(r.is_square)    # bez závorek, ne r.is_square()</code></pre>
+
+<h2>6. Pozor na sdílený seznam</h2>
+<pre class="bad"><code>class ShoppingList:
+    items = []                  # patří třídě: SDÍLÍ ho všechny objekty!</code></pre>
+<pre class="good"><code>class ShoppingList:
+    def __init__(self):
+        self._items = []        # každý objekt má vlastní seznam</code></pre>
+<p>Je to stejná past jako mutable default v lekci 00. Měnitelné věci (seznamy, slovníky) vytvářej vždy uvnitř <code>__init__</code>.
+A getter, který vrací seznam, má vracet <strong>kopii</strong> (<code>list(self._items)</code>), aby ho nikdo zvenku nepřepsal.</p>
+
+<h2>7. Kde se to hodí</h2>
+<ul>
+  <li><strong>Konfigurace zdroje dat:</strong> objekt s názvem, cestou a časovou zónou, který hlídá, že cesta není prázdná.</li>
+  <li><strong>Načítání dat:</strong> třída "loader" si pamatuje nastavení a umí <code>load()</code>.</li>
+  <li><strong>Obchod:</strong> košík, účet, produkt. Pravidla ("cena není záporná") jsou na jednom místě, ne rozeseta po programu.</li>
+</ul>
+
+<h2>Postup cvičení</h2>
+<ol>
+  <li>Otevři <code>src/01b_classes_basics/cviceni.py</code>. Jsou tam pětice tříd od nejlehčí.</li>
+  <li>Začni <code>Counter</code>. Doplň <code>__init__</code>, <code>increment</code> a <code>reset</code>:
+  <pre><code>pytest tests/exercises/test_01b_classes_basics.py -k counter -v</code></pre></li>
+  <li>Pokračuj <code>Product</code> (getter a setter), <code>BankAccount</code>, <code>Rectangle</code> a <code>ShoppingList</code>.</li>
+  <li>Každá třída má v testech jméno, takže můžeš spouštět jen tu svou: <code>-k product</code>, <code>-k bank_account</code> atd.</li>
+  <li>Potom jdi na lekci <a href="02_classes_dataclasses.html">02</a>, kde se naučíš zkratky jako <code>@dataclass</code>.</li>
+</ol>
+
+<h2>Shrnutí pro cvičení</h2>
+<ul>
+  <li><code>Counter</code> — <code>__init__</code>, atribut, metody.</li>
+  <li><code>Product</code> — getter jen pro čtení (<code>name</code>), getter a setter s kontrolou (<code>price</code>), metoda s parametrem.</li>
+  <li><code>BankAccount</code> — vlastnost jen ke čtení, metody s kontrolou vstupu a chybami.</li>
+  <li><code>Rectangle</code> — settery s kontrolou, metody <code>area</code> a <code>perimeter</code>, vypočítaná property <code>is_square</code>.</li>
+  <li><code>ShoppingList</code> — vlastní seznam pro každý objekt, <code>remove</code>, getter vracející kopii.</li>
+</ul>
+
+<footer class="next"><a href="01_python_basics.html">← 01 Python basics</a><a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy →</a></footer>
+</main>
+</body>
+</html>

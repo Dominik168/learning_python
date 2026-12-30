@@ -7,13 +7,15 @@ Kontrolu, ze tyto testy vsechny mutanty chytaji, dela ``test_07_mutants_are_catc
 from __future__ import annotations
 
 import os
+import subprocess
+import sys
 from decimal import Decimal
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from tests._mutants import VARIANT_ENV, load_variant
+from tests._mutants import VARIANT_ENV, load_variant, variant_script
 
 
 @pytest.fixture(scope="module")
@@ -24,6 +26,22 @@ def m() -> ModuleType:
 @pytest.fixture
 def cart(m: ModuleType):
     return m.Cart()
+
+
+@pytest.fixture
+def prices_file(tmp_path: Path) -> Path:
+    path = tmp_path / "prices.csv"
+    path.write_text("sku,price\na,10.00\nb,5.00\n", encoding="utf-8")
+    return path
+
+
+@pytest.fixture
+def script(tmp_path_factory: pytest.TempPathFactory) -> Path:
+    return variant_script(os.getenv(VARIANT_ENV, "kod"), tmp_path_factory.mktemp("script"))
+
+
+def run_cli(script: Path, *args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run([sys.executable, str(script), *args], capture_output=True, text=True, timeout=60)
 
 
 # --- apply_discount ---------------------------------------------------------
@@ -106,3 +124,73 @@ def test_read_prices_skips_invalid_rows(m: ModuleType, tmp_path: Path) -> None:
     csv_file.write_text('sku,price\na_1,"1,50"\nb,2.00\n,3.00\nc,abc\n', encoding="utf-8")
 
     assert m.read_prices(csv_file) == {"A-1": Decimal("1.50"), "B": Decimal("2.00")}
+
+
+# --- INTEGRACNI testy: vic casti dohromady (soubor + cenik + kosik + sleva), stale v jednom procesu -----
+
+
+@pytest.mark.integration
+def test_checkout_totals_order_with_discount(m: ModuleType, prices_file: Path) -> None:
+    assert m.checkout(prices_file, "a:2,b", 10) == Decimal("22.50")
+
+
+@pytest.mark.integration
+def test_checkout_default_qty_is_one_and_ignores_case(m: ModuleType, prices_file: Path) -> None:
+    assert m.checkout(prices_file, "A, B") == Decimal("15.00")
+
+
+@pytest.mark.integration
+def test_checkout_rejects_unknown_sku(m: ModuleType, prices_file: Path) -> None:
+    with pytest.raises(ValueError, match="unknown sku: X"):
+        m.checkout(prices_file, "a,x")
+
+
+@pytest.mark.integration
+def test_main_prints_total_and_returns_zero(
+    m: ModuleType, prices_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = m.main(["--prices", str(prices_file), "--order", "a:2,b", "--discount", "10"])
+
+    captured = capsys.readouterr()
+    assert code == 0
+    assert captured.out == "TOTAL 22.50\n"
+
+
+@pytest.mark.integration
+def test_main_reports_error_on_stderr_and_returns_one(
+    m: ModuleType, prices_file: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    code = m.main(["--prices", str(prices_file), "--order", "x"])
+
+    captured = capsys.readouterr()
+    assert code == 1
+    assert "ERROR: unknown sku: X" in captured.err
+    assert captured.out == ""
+
+
+# --- E2E testy: cely program jako skutecny proces, skutecne soubory, jen vstup a vystup ---------------
+
+
+@pytest.mark.e2e
+def test_cli_prints_total(script: Path, prices_file: Path) -> None:
+    result = run_cli(script, "--prices", str(prices_file), "--order", "a:2,b", "--discount", "10")
+
+    assert result.returncode == 0
+    assert result.stdout.strip() == "TOTAL 22.50"
+
+
+@pytest.mark.e2e
+def test_cli_fails_on_unknown_sku(script: Path, prices_file: Path) -> None:
+    result = run_cli(script, "--prices", str(prices_file), "--order", "x")
+
+    assert result.returncode == 1
+    assert "unknown sku: X" in result.stderr
+    assert result.stdout == ""
+
+
+@pytest.mark.e2e
+def test_cli_without_arguments_shows_usage(script: Path) -> None:
+    result = run_cli(script)
+
+    assert result.returncode == 2
+    assert "usage" in result.stderr.lower()

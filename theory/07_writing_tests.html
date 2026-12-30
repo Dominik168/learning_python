@@ -11,6 +11,7 @@
   <a href="index.html">Přehled</a>
   <a href="00_datatypes.html">00 Datové typy</a>
   <a href="01_python_basics.html">01 Python basics</a>
+  <a href="01b_classes_basics.html">01b Třídy jednoduše</a>
   <a href="02_classes_dataclasses.html">02 Třídy &amp; dataclassy</a>
   <a href="02b_spark_basics.html">02b Základy Sparku</a>
   <a href="03_pyspark_transformations.html">03 PySpark transformace</a>
@@ -18,11 +19,12 @@
   <a href="05_timezones.html">05 Časové zóny</a>
   <a href="06_logging.html">06 Logging</a>
   <a href="07_writing_tests.html" class="active">07 Psaní testů</a>
+  <a href="08_advanced_python.html">08 Pokročilý Python</a>
   <a href="testing.html">Testování</a>
   <a href="index.html#capstone">Capstone</a>
 </nav>
 <main>
-<h1>07 — Psaní testů</h1>
+<h1>07 — Psaní testů: unit, integrační a e2e</h1>
 <p class="subtitle">Cvičení: <code>tests/exercises/test_07_writing_tests.py</code> · kontrola chyb: <code>tests/exercises/test_07_writing_tests_detect_bugs.py</code> · testovaný kód: <code>src/07_writing_tests/kod.py</code></p>
 
 <h2>Jednoduše: o co tu jde</h2>
@@ -35,6 +37,9 @@ a <strong>ty napíšeš testy</strong>. Test je malý program, který zavolá tv
   <tr><td><code>assert</code></td><td>"Tvrdím, že tohle platí." Když neplatí, test spadne.</td></tr>
   <tr><td>fixture</td><td>Připravená věc pro test (třeba prázdný košík). Pytest ji sám vytvoří a předá testu jako parametr.</td></tr>
   <tr><td>parametrize</td><td>Jeden test, který se spustí víckrát s různými vstupy. Místo kopírování.</td></tr>
+  <tr><td>unit test</td><td>Zkouší jednu funkci nebo třídu samotnou. Rychlý a přesný.</td></tr>
+  <tr><td>integrační test</td><td>Zkouší, jestli několik částí funguje <em>společně</em> (soubor + ceník + košík + sleva).</td></tr>
+  <tr><td>e2e test (end-to-end)</td><td>Spustí celý program jako uživatel a kouká jen na výsledek: výstup a návratový kód.</td></tr>
   <tr><td>mutant</td><td>Kopie kódu s jednou záměrnou chybou. Dobrý test mutanta "zabije", tedy selže.</td></tr>
 </table>
 <div class="box tip">
@@ -109,14 +114,82 @@ def test_cart_total_of_empty_cart_is_zero(cart):   # jméno parametru = jméno f
 <p><code>assert True</code> nebo test, který kód zavolá, ale nic neověří, projde vždycky. Dává falešný pocit jistoty. Jak poznat, že je
 test dobrý? <strong>Rozbij kód a podívej se, jestli test spadne.</strong> Říká se tomu <em>mutační testování</em>.</p>
 <p>V téhle lekci to děláme automaticky: soubor <code>test_07_writing_tests_detect_bugs.py</code> pustí tvoje testy
-proti 9 verzím <code>kod.py</code>, každé s jednou záměrnou chybou (například <code>percent &gt;= 100</code> místo
-<code>&gt; 100</code>, nebo vrácení vnitřního slovníku místo kopie). Za každého mutanta, kterého tvoje testy
+proti 16 verzím <code>kod.py</code>, každé s jednou záměrnou chybou (například <code>percent &gt;= 100</code> místo
+<code>&gt; 100</code>, vrácení vnitřního slovníku místo kopie, nebo program, který ignoruje slevu či vrací kód 0 při chybě). Za každého mutanta, kterého tvoje testy
 <em>nechytí</em>, dostaneš červený test s jeho názvem. Název ti napoví, co jsi netestoval.</p>
 <div class="box trap">
   <strong class="title">Pozor</strong>
   Mutanty se testují až poté, co tvoje testy prochází nad správným kódem. Jinak by "chytily" všechno, protože
   by padaly samy od sebe.
 </div>
+
+<h2>8. Tři úrovně testů: unit, integrační, e2e</h2>
+<p>Dosud jsi psal hlavně <strong>unit testy</strong>. V praxi se testuje na třech úrovních a každá chytá jiné chyby.
+Testů nahoře je méně, jsou pomalejší a drží větší kus programu pohromadě. Dole je jich nejvíc a jsou rychlé.</p>
+<pre><code>        /\            e2e: celý program jako uživatel (pár testů)
+       /  \
+      /----\          integrační: víc částí dohromady (několik testů)
+     /      \
+    /--------\        unit: jedna funkce/třída (nejvíc testů)</code></pre>
+<table>
+  <tr><th></th><th>Unit</th><th>Integrační</th><th>E2E</th></tr>
+  <tr><td><strong>Co zkouší</strong></td><td>jednu funkci nebo třídu</td><td>několik částí dohromady</td><td>celý program z venku</td></tr>
+  <tr><td><strong>V lekci</strong></td><td><code>apply_discount</code>, <code>Cart</code></td><td><code>checkout</code>, <code>main</code> (soubor, ceník, košík, sleva)</td><td><code>python kod.py --prices ...</code></td></tr>
+  <tr><td><strong>Jak se spouští</strong></td><td>volání funkce</td><td>volání funkce, soubory v <code>tmp_path</code></td><td>nový proces (<code>subprocess</code>)</td></tr>
+  <tr><td><strong>Co ověřuje</strong></td><td>vrácená hodnota, výjimka</td><td>výsledek spolupráce, výstup přes <code>capsys</code></td><td><code>stdout</code>, <code>stderr</code>, návratový kód</td></tr>
+  <tr><td><strong>Rychlost</strong></td><td>milisekundy</td><td>rychlé</td><td>nejpomalejší</td></tr>
+  <tr><td><strong>Když spadne</strong></td><td>víš přesně kde</td><td>zúžíš na pár částí</td><td>víš, že je něco špatně, ne kde</td></tr>
+</table>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Auto v továrně: unit test je zkouška brzdového kotouče samotného. Integrační zkouší, jestli brzdy fungují s pedálem a hydraulikou.
+  E2E je zkušební jízda: sedneš, dupneš na brzdu a koukáš, jestli auto stojí. Zkušební jízda ti nepoví, <em>která</em> součástka je vadná,
+  ale ukáže, že celek funguje. Proto potřebuješ všechny tři.
+</div>
+
+<h3>Integrační test: spolupráce částí</h3>
+<pre><code>@pytest.mark.integration
+def test_checkout_totals_order_with_discount(m, prices_file):
+    # soubor -&gt; read_prices -&gt; Cart -&gt; apply_discount, všechno skutečné
+    assert m.checkout(prices_file, "a:2,b", 10) == Decimal("22.50")</code></pre>
+<p>Nic se nenapodobuje (žádné mocky), používá se skutečný soubor v dočasné složce. Chyba může být v kterékoli ze spolupracujících částí.
+Výstup programu (co vypíše <code>print</code>) zachytíš fixture <code>capsys</code>:</p>
+<pre><code>def test_main_prints_total(m, prices_file, capsys):
+    code = m.main(["--prices", str(prices_file), "--order", "a:2,b"])
+    out = capsys.readouterr().out      # co program vypsal na stdout
+    assert code == 0</code></pre>
+
+<h3>E2E test: celý program jako černá skříňka</h3>
+<pre><code>@pytest.mark.e2e
+def test_cli_prints_total(script, prices_file):
+    result = subprocess.run(
+        [sys.executable, str(script), "--prices", str(prices_file), "--order", "a:2,b"],
+        capture_output=True, text=True,
+    )
+    assert result.returncode == 0                # návratový kód: 0 = vše v pořádku
+    assert result.stdout.strip() == "TOTAL 25.00"</code></pre>
+<p>Program se spustí jako <strong>nový proces</strong>, tak jak ho spustí uživatel. Test zná jen to, co vidí zvenku: argumenty dovnitř,
+<code>stdout</code>, <code>stderr</code> a návratový kód ven. Nevolá žádnou funkci přímo. Díky tomu odhalí i chyby, které unit ani integrační test nevidí
+(špatné předání argumentů, chybný návratový kód). V lekci máš pomocnou funkci <code>run_cli</code>.</p>
+<ul>
+  <li><strong>Návratový kód:</strong> 0 znamená úspěch, jiné číslo chybu. Program takhle komunikuje s ostatními programy (a s CI). Tady: 1 = chyba v datech, 2 = špatné argumenty (to dělá <code>argparse</code>).</li>
+  <li><strong>stdout vs stderr:</strong> výsledek patří na stdout, chyby na stderr. Test ověřuje, že chyba není na špatném výstupu.</li>
+</ul>
+
+<h3>Značky (markery) a výběr testů</h3>
+<p>Testy se označují <code>@pytest.mark.integration</code> a <code>@pytest.mark.e2e</code> a lze je spouštět zvlášť:</p>
+<pre><code>pytest tests/exercises/test_07_writing_tests.py -m integration -v   # jen integrační
+pytest tests/exercises/test_07_writing_tests.py -m e2e -v           # jen e2e
+pytest tests/exercises/test_07_writing_tests.py -m "not e2e" -v     # všechno kromě e2e (rychlý běh)</code></pre>
+<div class="box tip">
+  <strong class="title">Jak si vybrat úroveň</strong>
+  Chceš ověřit <em>pravidlo</em> (zaokrouhlení, hranici)? Unit test. Chceš ověřit, že části <em>do sebe zapadají</em>? Integrační.
+  Chceš ověřit, že <em>program dělá, co uživatel čeká</em>? E2E. Většina chyb se chytá unit testy a e2e se nechává na pár nejdůležitějších cest.
+</div>
+
+<h3>Kde se to hodí ve Sparku a Databricks</h3>
+<p>V reálném projektu je unit test jedna transformace nad malým DataFrame (lekce 02b a 03). Integrační test spojí několik transformací a čtení souboru
+(<code>tests/integration/test_sales_flow.py</code> v tomto repu). E2E test spustí celý job a zkontroluje, co se zapsalo do výstupní tabulky nebo databáze (capstone).</p>
 
 <h2>Postup cvičení</h2>
 <ol>
@@ -136,6 +209,8 @@ proti 9 verzím <code>kod.py</code>, každé s jednou záměrnou chybou (napří
   <li><code>normalize_sku</code> — <code>parametrize</code>, prázdný vstup.</li>
   <li><code>Cart</code> — fixture, sčítání stejného zboží, prázdný košík, neplatný počet, kopie slovníku (mutabilita z lekce 00).</li>
   <li><code>read_prices</code> — <code>tmp_path</code>, neplatné řádky se přeskočí.</li>
+  <li><strong>Integrační</strong> (<code>checkout</code>, <code>main</code>) — víc částí dohromady, <code>capsys</code>, značka <code>integration</code>.</li>
+  <li><strong>E2E</strong> (<code>python kod.py ...</code>) — <code>subprocess</code>, <code>stdout</code>/<code>stderr</code>, návratový kód, značka <code>e2e</code>.</li>
 </ul>
 
 <footer class="next"><a href="06_logging.html">← 06 Logging</a><a href="testing.html">Testování →</a></footer>

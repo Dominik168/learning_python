@@ -161,7 +161,7 @@ def log_execution(logger: logging.Logger) -> Callable[[Callable[..., Any]], Call
     Callable
         Dekorator.
     """
-    # NAPOVEDA 1: stejna 3-vrstva struktura jako retry() v lekci 01.
+    # NAPOVEDA 1: stejna 3-vrstva struktura jako retry() v lekci 08 (dekoratory).
     # NAPOVEDA 2: try/except Exception: logger.exception(...); raise
     raise NotImplementedError("log_execution")
 

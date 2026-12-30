@@ -56,9 +56,9 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
 ### Lekce 01 — Python basics, jednoduše (`01_python_basics`)
 - **Záměrně jednoduchá** (student chtěl základní principy a jednoduchá cvičení).
 - **Témata:** funkce, parametry a výchozí hodnoty, pojmenované argumenty, seznamy a cyklus `for`, slovníky, texty a f-stringy,
-  ošetření chyby, `*args`/`**kwargs`, funkce jako hodnota.
+  ošetření chyby, `*args`/`**kwargs`, funkce jako hodnota, obalovač (dekorátor) v základní podobě.
 - **Cvičení:** `greet`, `average`, `even_numbers`, `word_lengths`, `count_letter`, `safe_divide`, `join_names`, `format_options`,
-  `apply_twice`.
+  `apply_twice`, `shout`, `count_calls`.
 
 ### Lekce 01b — Třídy jednoduše (`01b_classes_basics`)
 - **Témata:** třída vs objekt, `self`, `__init__`, atributy, metody, `_soukromé`, getter a setter (klasické `get_`/`set_` i `@property`),
@@ -68,7 +68,7 @@ Každá lekce = teorie `theory/NN_*.html` -> cvičení `src/NN_*/cviceni.py` -> 
 ### Lekce 08 — Pokročilý Python, volitelné (`08_advanced_python`)
 - Původní těžší lekce 01: `*args`/`**kwargs` podrobně, closures, dekorátory, context managery, generátory, dunder metody.
 - **Cvičení:** `build_column_list`, `describe_options`, `call_counter`, `retry`, `Timer`, `temporary_env`, `chunked`, `Money`, `RowBatch`.
-- Pro zbytek kurzu není povinná, **jen lekce 06 (`log_execution`) potřebuje základ dekorátorů** — tam student projde sekci Dekorátory z lekce 08.
+- Pro zbytek kurzu není povinná; základ dekorátorů (potřebný pro lekci 06, `log_execution`) je už v lekci 01 (sekce 8, `shout`, `count_calls`).
 
 ### Lekce 02 — Třídy a dataclassy (`02_classes_dataclasses`)
 - **Témata:** třída vs instance, `self`, `_private`, `@property` + setter, `@staticmethod`/`@classmethod`,
@@ -197,7 +197,7 @@ black src tests ; isort src tests                # formátování
 | Lekce | Teorie přečtena | Cvičení hotová | Poznámky |
 |---|---|---|---|
 | 00 | ne | 0/8 | |
-| 01 | ne | 0/9 | |
+| 01 | ne | 0/11 | |
 | 01b | ne | 0/5 tříd | |
 | 02 | ne | 0/3 | |
 | 02b | ne | 0/9 | |

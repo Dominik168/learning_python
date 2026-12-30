@@ -332,7 +332,7 @@ ValueError: invalid literal for int() with base 10: 'abc'</pre>
 
 <h2>9. Dekorátor pro logování</h2>
 <p>Chceš-li stejné logování (start, konec, doba, selhání) u desítek funkcí, nech to na dekorátoru. Protože musí přijímat
-<em>logger</em>, má tři vrstvy (jako <code>retry()</code> v <a href="08_advanced_python.html">lekci 08, sekce Dekorátory</a>): továrna → dekorátor → wrapper. Kostra na jednodušším příkladu
+<em>logger</em>, má tři vrstvy (jako <code>retry()</code> v <a href="08_advanced_python.html">lekci 08</a>; základ obalovače najdeš už v <a href="01_python_basics.html">lekci 01, sekce 8</a>): továrna → dekorátor → wrapper. Kostra na jednodušším příkladu
 (jen jedna zpráva — čas a výjimky doplníš v cvičení):</p>
 <pre><code>import functools
 

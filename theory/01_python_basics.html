@@ -33,6 +33,7 @@ složitosti. Ty jsou v lekci <a href="08_advanced_python.html">08 (volitelná)</
 <table>
   <tr><th>Pojem</th><th>Jednoduše</th></tr>
   <tr><td>funkce</td><td>Recept: pojmenovaný postup, který dostane vstupy a vrátí výsledek.</td></tr>
+  <tr><td>obalovač (dekorátor)</td><td>Funkce, která vezme jinou funkci, "zabalí" ji a přidá jí chování. Jako dárkový obal.</td></tr>
   <tr><td>parametr</td><td>Vstup funkce. Jako políčko ve formuláři.</td></tr>
   <tr><td>return</td><td>"Tady je výsledek." Funkce končí a vrací hodnotu.</td></tr>
   <tr><td>seznam (list)</td><td>Řada věcí za sebou: <code>[1, 2, 3]</code>.</td></tr>
@@ -42,7 +43,7 @@ složitosti. Ty jsou v lekci <a href="08_advanced_python.html">08 (volitelná)</
 </table>
 <div class="box tip">
   <strong class="title">Když se ztratíš</strong>
-  Dělej cvičení po jednom a vždy hned spusť jeho test. Nejdřív čti jen sekce 1 až 4. Sekce 5 až 7 přečti, až na ně
+  Dělej cvičení po jednom a vždy hned spusť jeho test. Nejdřív čti jen sekce 1 až 4. Sekce 5 až 8 přečti, až na ně
   ve cvičení narazíš.
 </div>
 
@@ -178,6 +179,53 @@ print(apply_twice(str.upper, "ab"))</code></pre>
 AB</pre>
 <p><code>lambda x: x + 1</code> je zkratka pro malou funkci "vezmi x a vrať x + 1". Tohle se hodně používá ve Sparku a při řazení.</p>
 
+<h2>8. Obalovač funkce (dekorátor)</h2>
+<p>Když je funkce obyčejná hodnota (sekce 7), můžeš napsat funkci, která <strong>vezme jinou funkci a vrátí její upravenou verzi</strong>.
+Také se tomu říká <strong>obalovač</strong> nebo <strong>dekorátor</strong>. Postup má vždy stejnou kostru:</p>
+<pre><code>def shout(func):                          # 1) vezme původní funkci
+    def wrapper(*args, **kwargs):         # 2) vnitřní funkce, která funkci "obalí"
+        result = func(*args, **kwargs)    # 3) zavolá původní funkci s tím, co dostala
+        return result.upper()             # 4) něco s výsledkem udělá (tady VELKÁ PÍSMENA)
+    return wrapper                        # 5) vrátí obal (bez závorek, nevolá se!)
+
+@shout                                    # zkratka za: greet = shout(greet)
+def greet(name):
+    return f"ahoj {name}"
+
+print(greet("eva"))</code></pre>
+<pre class="output">AHOJ EVA</pre>
+<ul>
+  <li><code>@shout</code> nad funkcí je jen krátký zápis pro <code>greet = shout(greet)</code>. Odteď říkáš <code>greet(...)</code>, ve skutečnosti ale voláš <code>wrapper</code>.</li>
+  <li><code>*args, **kwargs</code> (sekce 6) tu slouží k tomu, aby obal přijal <strong>cokoli</strong> a přeposílal to původní funkci.</li>
+  <li>Obal si může pamatovat i data. Funkce je objekt, můžeš jí dát atribut:</li>
+</ul>
+<pre><code>def count_calls(func):
+    def wrapper(*args, **kwargs):
+        wrapper.calls += 1                # počítá volání
+        return func(*args, **kwargs)
+    wrapper.calls = 0                     # začínají na nule
+    return wrapper
+
+@count_calls
+def add(a, b):
+    return a + b
+
+add(1, 2)
+add(3, 4)
+print(add.calls)</code></pre>
+<pre class="output">2</pre>
+<div class="box why">
+  <strong class="title">Lidsky řečeno</strong>
+  Dárek (funkce) zůstává stejný, jen ho zabalíš do obalu. Obal může dárek například naznačit, spočítat, kolikrát ho někdo rozbalil,
+  nebo ho předávat dál v jiné podobě. Ať je uvnitř cokoli, obal funguje stejně. Proto se obalů používá tolik: měření času,
+  logování, opakování při výpadku sítě.
+</div>
+<div class="box tip">
+  <strong class="title">Co dál</strong>
+  Obalovače s parametry, <code>functools.wraps</code> (zachová jméno obalené funkce) a další triky najdeš v <a href="08_advanced_python.html">lekci 08</a>.
+  V lekci <a href="06_logging.html">06 Logging</a> sestáváš obalovač, který loguje.
+</div>
+
 <h2>Postup cvičení</h2>
 <ol>
   <li>Otevři <code>src/01_python_basics/cviceni.py</code>. Každá funkce má popis a nápovědu.</li>
@@ -198,6 +246,8 @@ AB</pre>
   <li><code>join_names</code> — <code>*args</code> a argument zadaný jen jménem.</li>
   <li><code>format_options</code> — <code>**kwargs</code>.</li>
   <li><code>apply_twice</code> — funkce jako hodnota.</li>
+  <li><code>shout</code> — obalovač, který změní výsledek funkce (sekce 8).</li>
+  <li><code>count_calls</code> — obalovač, který si pamatuje počet volání.</li>
 </ul>
 
 <footer class="next"><a href="00_datatypes.html">← 00 Datové typy</a><a href="01b_classes_basics.html">01b Třídy jednoduše →</a></footer>

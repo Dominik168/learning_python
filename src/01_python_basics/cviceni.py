@@ -133,3 +133,38 @@ def apply_twice(func: Callable[[Any], Any], value: Any) -> Any:
     """
     # NAPOVEDA: funkce je v Pythonu obycejna hodnota, da se predat jako argument a zavolat: func(...).
     raise NotImplementedError("apply_twice")
+
+
+def shout(func: Callable[..., str]) -> Callable[..., str]:
+    """OBALOVAC (dekorator): obali funkci, ktera vraci text, tak aby vracela VELKA PISMENA.
+
+    Pouziti::
+
+        @shout
+        def greet(name):
+            return f"ahoj {name}"
+
+        greet("eva")   # 'AHOJ EVA'
+    """
+    # NAPOVEDA 1: uvnitr definuj vnitrni funkci: def wrapper(*args, **kwargs): ...
+    # NAPOVEDA 2: wrapper zavola puvodni funkci func(*args, **kwargs), vysledek prevede na .upper() a vrati ho.
+    # NAPOVEDA 3: shout na konci vrati wrapper (bez zavorek!): return wrapper
+    raise NotImplementedError("shout")
+
+
+def count_calls(func: Callable[..., Any]) -> Callable[..., Any]:
+    """OBALOVAC (dekorator): pocita, kolikrat byla funkce zavolana. Pocet je v atributu ``calls``.
+
+    Pouziti::
+
+        @count_calls
+        def add(a, b):
+            return a + b
+
+        add(1, 2); add(3, 4)
+        add.calls   # 2
+    """
+    # NAPOVEDA 1: stejna kostra jako u shout: wrapper(*args, **kwargs) a na konci return wrapper.
+    # NAPOVEDA 2: funkce je objekt, muzes ji dat atribut: wrapper.calls = 0 (pred return wrapper).
+    # NAPOVEDA 3: ve wrapperu: wrapper.calls += 1, pak vrat vysledek puvodni funkce.
+    raise NotImplementedError("count_calls")

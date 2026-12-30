@@ -128,3 +128,65 @@ def test_apply_twice_calls_function_two_times(m: ModuleType) -> None:
 
 def test_apply_twice_works_with_text(m: ModuleType) -> None:
     assert m.apply_twice(str.upper, "ab") == "AB"
+
+
+# --- shout (obalovac / dekorator) -------------------------------------------
+
+
+def test_shout_makes_result_uppercase(m: ModuleType) -> None:
+    @m.shout
+    def greet(name: str) -> str:
+        return f"ahoj {name}"
+
+    assert greet("eva") == "AHOJ EVA"
+
+
+def test_shout_passes_keyword_arguments(m: ModuleType) -> None:
+    @m.shout
+    def greet(name: str, greeting: str = "ahoj") -> str:
+        return f"{greeting} {name}"
+
+    assert greet(greeting="cau", name="jan") == "CAU JAN"
+
+
+def test_shout_can_wrap_a_function_without_decorator_syntax(m: ModuleType) -> None:
+    loud = m.shout(lambda: "tise")
+
+    assert loud() == "TISE"
+
+
+# --- count_calls (obalovac / dekorator) -------------------------------------
+
+
+def test_count_calls_starts_at_zero(m: ModuleType) -> None:
+    @m.count_calls
+    def add(a: int, b: int) -> int:
+        return a + b
+
+    assert add.calls == 0
+
+
+def test_count_calls_counts_each_call_and_keeps_result(m: ModuleType) -> None:
+    @m.count_calls
+    def add(a: int, b: int) -> int:
+        return a + b
+
+    assert add(1, 2) == 3
+    assert add(3, b=4) == 7
+    assert add.calls == 2
+
+
+def test_count_calls_keeps_separate_counters_per_function(m: ModuleType) -> None:
+    @m.count_calls
+    def first() -> None:
+        return None
+
+    @m.count_calls
+    def second() -> None:
+        return None
+
+    first()
+    first()
+    second()
+
+    assert (first.calls, second.calls) == (2, 1)

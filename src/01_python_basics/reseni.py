@@ -60,3 +60,23 @@ def format_options(**options: object) -> str:
 def apply_twice(func: Callable[[Any], Any], value: Any) -> Any:
     """Zavola ``func`` dvakrat po sobe."""
     return func(func(value))
+
+
+def shout(func: Callable[..., str]) -> Callable[..., str]:
+    """Obalovac: vysledek funkce prevede na velka pismena."""
+
+    def wrapper(*args: Any, **kwargs: Any) -> str:
+        return func(*args, **kwargs).upper()
+
+    return wrapper
+
+
+def count_calls(func: Callable[..., Any]) -> Callable[..., Any]:
+    """Obalovac: pocita volani do atributu ``calls``."""
+
+    def wrapper(*args: Any, **kwargs: Any) -> Any:
+        wrapper.calls += 1
+        return func(*args, **kwargs)
+
+    wrapper.calls = 0
+    return wrapper

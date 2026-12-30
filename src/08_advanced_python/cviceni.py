@@ -40,8 +40,9 @@ def build_column_list(*columns: str, prefix: str = "") -> list[str]:
     list[str]
         Napr. ``["src_a", "src_b"]``.
     """
-    return [f"{prefix}{col.strip()}" for col in columns if col.strip()]
-    # raise NotImplementedError("build_column_list")
+    # NAPOVEDA 1: print(type(columns)) -- co je `columns` uvnitr funkce?
+    # NAPOVEDA 2: list comprehension s podminkou: [... for x in xs if ...]
+    raise NotImplementedError("build_column_list")
 
 
 def describe_options(**options: object) -> str:
@@ -62,9 +63,6 @@ def describe_options(**options: object) -> str:
     # NAPOVEDA 1: sorted(options.items()) vrati serazene dvojice (klic, hodnota).
     # NAPOVEDA 2: ", ".join(...) nad generatorem f-stringu.
     # NAPOVEDA 3: str(True) == "True" -> potrebujes .lower(), ale jen pro bool!
-    return ", ".join(
-        f"{key}={str(value).lower() if isinstance(value, bool) else value}" for key, value in sorted(options.items())
-    )
     raise NotImplementedError("describe_options")
 
 
@@ -92,17 +90,9 @@ def call_counter(func: Callable[..., Any]) -> Callable[..., Any]:
     >>> add(1, 2), add(3, 4), add.calls
     (3, 7, 2)
     """
-
     # NAPOVEDA 1: uvnitr definuj `def wrapper(*args, **kwargs):` a na konci `return wrapper`.
     # NAPOVEDA 2: funkce je objekt -> muzes ji nastavit atribut: wrapper.calls = 0
     # NAPOVEDA 3: @functools.wraps(func) nad wrapperem zachova __name__ a __doc__.
-    @functools.wraps(func)
-    def wrapper(*args, **kwargs):
-        wrapper.calls += 1
-        return func(*args, **kwargs)
-
-    wrapper.calls = 0
-    return wrapper
     raise NotImplementedError("call_counter")
 
 
